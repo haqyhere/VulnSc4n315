@@ -1,0 +1,671 @@
+# VulnSc4nn315 — Remediation Knowledge Base (Multi-Stack Defensive Fixes)
+# Setiap remediation_id dipetakan ke aturan deteksi 9 domain (57 aturan)
+
+REM-TLS-HTTPS:
+  title: "Aktifkan HTTPS Penuh & Pengalihan Permanen (301/308) dari HTTP"
+  summary: "Seluruh lalu lintas web wajib dienkripsi dengan TLS 1.2/1.3 untuk mencegah penyadapan (MITM) dan modifikasi data saat transit."
+  rollout_strategy:
+    - "Terbitkan sertifikat TLS valid (misal Let's Encrypt / CA organisasi)."
+    - "Konfigurasikan redirect permanen HTTP (80) ke HTTPS (443)."
+    - "Verifikasi tidak ada mixed content sebelum mengaktifkan HSTS."
+  stacks:
+    nginx:
+      label: "Nginx"
+      language: "nginx"
+      snippet: |
+        server {
+            listen 80;
+            server_name example.com;
+            return 308 https://$host$request_uri;
+        }
+    apache:
+      label: "Apache HTTPD"
+      language: "apache"
+      snippet: |
+        <VirtualHost *:80>
+            ServerName example.com
+            Redirect permanent / https://example.com/
+        </VirtualHost>
+  verification_steps:
+    - "Uji curl -I http://<domain> dan pastikan status 301 atau 308 ke https://."
+    - "Jalankan ulang pemindaian di VulnSc4nn315."
+  references:
+    - "OWASP Transport Layer Security Cheat Sheet"
+    - "Mozilla SSL Configuration Generator"
+
+REM-TLS-MODERN:
+  title: "Nonaktifkan TLS 1.0/1.1 dan Cipher Suite Lemah"
+  summary: "Gunakan hanya TLS 1.2 dan TLS 1.3 dengan cipher AEAD modern yang mendukung Forward Secrecy (ECDHE)."
+  rollout_strategy:
+    - "Uji kompatibilitas klien target dengan profil Mozilla Intermediate."
+    - "Terapkan protokol TLSv1.2 TLSv1.3 dan nonaktifkan RC4/3DES/CBC-SHA1."
+  stacks:
+    nginx:
+      label: "Nginx (Mozilla Intermediate)"
+      language: "nginx"
+      snippet: |
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
+        ssl_prefer_server_ciphers off;
+    apache:
+      label: "Apache HTTPD"
+      language: "apache"
+      snippet: |
+        SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1
+        SSLCipherSuite ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384
+  verification_steps:
+    - "Pastikan koneksi TLS 1.0/1.1 ditolak server dan hanya TLS 1.2/1.3 diterima."
+  references:
+    - "RFC 8996 (Deprecating TLS 1.0 and TLS 1.1)"
+    - "OWASP ASVS v4.0.3 V9.1.2"
+
+REM-TLS-CERT:
+  title: "Perbarui Sertifikat X.509 & Gunakan Kunci >= 2048-bit (RSA) / P-256 (ECDSA)"
+  summary: "Pastikan sertifikat aktif, rantai intermediate lengkap, SAN sesuai hostname, algoritma tanda tangan SHA-256+, dan otomatis diperpanjang."
+  rollout_strategy:
+    - "Aktifkan perpanjangan otomatis (certbot / ACME client) minimal 30 hari sebelum kedaluwarsa."
+    - "Pastikan fullchain.pem (bukan hanya cert.pem) dipasang di web server."
+  stacks:
+    nginx:
+      label: "Nginx + Certbot"
+      language: "nginx"
+      snippet: |
+        ssl_certificate     /etc/letsencrypt/live/example.com/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+    cli:
+      label: "Certbot Otomatis (ECDSA)"
+      language: "bash"
+      snippet: |
+        certbot certonly --nginx --key-type ecdsa -d example.com
+  verification_steps:
+    - "Cek masa berlaku sertifikat (> 30 hari) dan kecocokan SAN pada VulnSc4nn315."
+  references:
+    - "OWASP ASVS V9.2.1"
+
+REM-TLS-HSTS:
+  title: "Aktifkan Strict-Transport-Security (HSTS) dengan max-age >= 1 Tahun"
+  summary: "HSTS memaksa browser hanya mengakses situs melalui HTTPS, mencegah serangan SSL stripping."
+  rollout_strategy:
+    - "Mulai dengan max-age=86400 (1 hari) untuk memverifikasi semua subdomain siap HTTPS."
+    - "Tingkatkan ke max-age=31536000; includeSubDomains; preload."
+  stacks:
+    nginx:
+      label: "Nginx"
+      language: "nginx"
+      snippet: |
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+    express:
+      label: "Node.js / Express (Helmet)"
+      language: "javascript"
+      snippet: |
+        app.use(helmet.hsts({ maxAge: 31536000, includeSubDomains: true, preload: true }));
+    django:
+      label: "Django (settings.py)"
+      language: "python"
+      snippet: |
+        SECURE_HSTS_SECONDS = 31536000
+        SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+        SECURE_HSTS_PRELOAD = True
+  verification_steps:
+    - "Pastikan header Strict-Transport-Security hadir di respons HTTPS dengan max-age >= 15768000."
+  references:
+    - "RFC 6797 (HTTP Strict Transport Security)"
+    - "OWASP HSTS Cheat Sheet"
+
+REM-HDR-CSP:
+  title: "Terapkan Content-Security-Policy (CSP) Ketat Berbasis Nonce/Hash"
+  summary: "CSP membatasi sumber skrip, gaya, dan frame yang boleh dijalankan browser sehingga memitigasi dampak XSS dan injeksi konten."
+  rollout_strategy:
+    - "Langkah 1: Mulai dengan 'Content-Security-Policy-Report-Only' agar tidak mengganggu fungsi produksi."
+    - "Langkah 2: Hilangkan 'unsafe-inline' dan 'unsafe-eval' dengan berpindah ke nonce atau hash skrip."
+    - "Langkah 3: Aktifkan header 'Content-Security-Policy' dengan object-src 'none' dan base-uri 'self'."
+  stacks:
+    nginx:
+      label: "Nginx"
+      language: "nginx"
+      snippet: |
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; upgrade-insecure-requests;" always;
+    apache:
+      label: "Apache HTTPD"
+      language: "apache"
+      snippet: |
+        Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
+    express:
+      label: "Node.js / Express (Helmet)"
+      language: "javascript"
+      snippet: |
+        app.use(helmet.contentSecurityPolicy({
+          directives: {
+            defaultSrc: ["'self'"],
+            scriptSrc: ["'self'"],
+            objectSrc: ["'none'"],
+            baseUri: ["'self'"],
+            frameAncestors: ["'none'"],
+          },
+        }));
+  verification_steps:
+    - "Buka Browser DevTools Console untuk memastikan tidak ada aset sah yang terblokir."
+    - "Re-scan di VulnSc4nn315 dan pastikan VS315-HDR-001/002/003 berstatus PASS."
+  references:
+    - "OWASP Content Security Policy Cheat Sheet"
+    - "W3C CSP Level 3"
+
+REM-HDR-CLICKJACK:
+  title: "Lindungi Aplikasi dari Clickjacking (CSP frame-ancestors & X-Frame-Options)"
+  summary: "Mencegah situs pihak ketiga menyematkan halaman aplikasi di dalam iframe tersembunyi."
+  rollout_strategy:
+    - "Gunakan 'frame-ancestors none' (atau 'self') pada CSP dan sertakan X-Frame-Options untuk kompatibilitas browser lama."
+  stacks:
+    nginx:
+      label: "Nginx"
+      language: "nginx"
+      snippet: |
+        add_header X-Frame-Options "DENY" always;
+        add_header Content-Security-Policy "frame-ancestors 'none';" always;
+    django:
+      label: "Django"
+      language: "python"
+      snippet: |
+        X_FRAME_OPTIONS = "DENY"
+  verification_steps:
+    - "Verifikasi header X-Frame-Options dan/atau CSP frame-ancestors muncul pada semua halaman HTML."
+  references:
+    - "OWASP Clickjacking Defense Cheat Sheet"
+
+REM-HDR-HARDEN:
+  title: "Terapkan Header Keamanan Browser Modern & Sembunyikan Versi Server"
+  summary: "Aktifkan X-Content-Type-Options, Referrer-Policy, Permissions-Policy, COOP/CORP, serta hapus kebocoran versi Server/X-Powered-By."
+  rollout_strategy:
+    - "Tambahkan header secara terpusat di reverse proxy (Nginx/Cloudflare) atau middleware aplikasi."
+  stacks:
+    nginx:
+      label: "Nginx Hardening Block"
+      language: "nginx"
+      snippet: |
+        server_tokens off;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "geolocation=(), camera=(), microphone=()" always;
+        add_header Cross-Origin-Opener-Policy "same-origin" always;
+        add_header Cross-Origin-Resource-Policy "same-origin" always;
+    express:
+      label: "Express.js"
+      language: "javascript"
+      snippet: |
+        app.disable("x-powered-by");
+        app.use(helmet({
+          referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+          crossOriginOpenerPolicy: { policy: "same-origin" },
+          crossOriginResourcePolicy: { policy: "same-origin" },
+        }));
+  verification_steps:
+    - "Re-scan di VulnSc4nn315 dan periksa domain HTTP_SECURITY_HEADERS."
+  references:
+    - "OWASP Secure Headers Project"
+
+REM-CKI-SESSION:
+  title: "Keraskan Atribut Cookie Sesi (Secure, HttpOnly, SameSite, __Host-)"
+  summary: "Melindungi cookie autentikasi dari pencurian via XSS, penyadapan jaringan (MITM), dan serangan CSRF."
+  rollout_strategy:
+    - "Pastikan semua cookie sesi memakai Secure, HttpOnly, dan SameSite=Lax/Strict."
+    - "Hindari atribut Domain=.parent.com kecuali memang diperlukan lintas subdomain."
+    - "Tambahkan Cache-Control: no-store pada halaman terautentikasi/login."
+  stacks:
+    express:
+      label: "Express-Session"
+      language: "javascript"
+      snippet: |
+        app.use(session({
+          name: "__Host-sid",
+          cookie: { secure: true, httpOnly: true, sameSite: "lax", path: "/" }
+        }));
+    django:
+      label: "Django (settings.py)"
+      language: "python"
+      snippet: |
+        SESSION_COOKIE_SECURE = True
+        SESSION_COOKIE_HTTPONLY = True
+        SESSION_COOKIE_SAMESITE = "Lax"
+        CSRF_COOKIE_SECURE = True
+    laravel:
+      label: "Laravel (config/session.php)"
+      language: "php"
+      snippet: |
+        'secure' => true,
+        'http_only' => true,
+        'same_site' => 'lax',
+  verification_steps:
+    - "Periksa respons Set-Cookie menggunakan VulnSc4nn315 dan pastikan semua flag keamanan terpasang."
+  references:
+    - "OWASP Session Management Cheat Sheet"
+    - "OWASP ASVS V3.4"
+
+REM-COR-POLICY:
+  title: "Batasi Kebijakan CORS dengan Allowlist Eksplisit & Header Vary: Origin"
+  summary: "Jangan pernah memantulkan Origin sembarangan atau mengizinkan Origin 'null' bersamaan dengan Access-Control-Allow-Credentials: true."
+  rollout_strategy:
+    - "Buat daftar eksplisit (exact-match allowlist) domain frontend yang dipercaya."
+    - "Selalu tambahkan header 'Vary: Origin' saat ACAO disetel secara dinamis."
+  stacks:
+    express:
+      label: "Express.js (cors middleware)"
+      language: "javascript"
+      snippet: |
+        const ALLOWED = new Set(["https://app.example.com"]);
+        app.use(cors({
+          origin: (origin, cb) => cb(null, !origin || ALLOWED.has(origin)),
+          credentials: true,
+        }));
+    fastapi:
+      label: "FastAPI (CORSMiddleware)"
+      language: "python"
+      snippet: |
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=["https://app.example.com"],
+            allow_credentials=True,
+            allow_methods=["GET", "POST"],
+            allow_headers=["Authorization", "Content-Type"],
+        )
+  verification_steps:
+    - "Pastikan Origin asing tidak dipantulkan kembali pada header Access-Control-Allow-Origin."
+  references:
+    - "OWASP HTML5 Security Cheat Sheet (CORS)"
+    - "CWE-942"
+
+REM-DNS-SECURITY:
+  title: "Terapkan Kebijakan DNS Keamanan: SPF, DMARC, CAA, DNSSEC, dan Bersihkan Dangling CNAME"
+  summary: "Melindungi domain dari email spoofing/phishing, penerbitan sertifikat ilegal, dan potensi subdomain takeover."
+  rollout_strategy:
+    - "Publikasikan SPF dengan diakhiri '-all' atau '~all' (maksimal 10 DNS lookup)."
+    - "Mulai DMARC dengan p=quarantine lalu naikkan ke p=reject setelah memantau laporan RUA."
+    - "Tambahkan record CAA untuk membatasi CA resmi dan hapus CNAME yang mengarah ke layanan non-aktif."
+  stacks:
+    dns:
+      label: "Contoh DNS Zone Records"
+      language: "text"
+      snippet: |
+        @       IN TXT "v=spf1 include:_spf.provider.com -all"
+        _dmarc  IN TXT "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; rua=mailto:dmarc@example.com"
+        @       IN CAA 0 issue "letsencrypt.org"
+        @       IN CAA 0 iodef "mailto:security@example.com"
+    cloudflare:
+      label: "Cloudflare DNS Dashboard"
+      language: "text"
+      snippet: |
+        1. Aktifkan DNSSEC pada tab DNS -> Settings.
+        2. Tambahkan TXT record _dmarc dan CAA record.
+        3. Audit dan hapus seluruh CNAME yang menunjuk ke host NXDOMAIN.
+  verification_steps:
+    - "Verifikasi propagasi dengan dig TXT _dmarc.<domain> dan re-scan di VulnSc4nn315."
+  references:
+    - "RFC 7208 (SPF) · RFC 7489 (DMARC) · RFC 8659 (CAA)"
+
+REM-HTM-SURFACE:
+  title: "Keraskan Kebersihan HTML/DOM: HTTPS Forms, Tanpa Mixed Content, SRI, & Nonaktifkan Directory Listing"
+  summary: "Mencegah kebocoran kredensial, injeksi skrip pihak ketiga (supply-chain), tabnabbing, dan pengungkapan isi direktori."
+  rollout_strategy:
+    - "Ubah seluruh <form action>, <script src>, dan <link href> agar menggunakan HTTPS."
+    - "Tambahkan atribut integrity='sha384-...' dan crossorigin='anonymous' pada seluruh aset CDN eksternal."
+    - "Tambahkan rel='noopener noreferrer' pada semua tautan target='_blank'."
+    - "Nonaktifkan autoindex dan hapus source map (.js.map) dari lingkungan produksi."
+  stacks:
+    html:
+      label: "HTML Aman (SRI + Noopener)"
+      language: "html"
+      snippet: |
+        <script src="https://cdn.example.com/lib.min.js"
+                integrity="sha384-REPLACE_WITH_REAL_SHA384_HASH"
+                crossorigin="anonymous"></script>
+        <a href="https://external.example.org" target="_blank" rel="noopener noreferrer">Tautan</a>
+    nginx:
+      label: "Nginx (Matikan Autoindex & Blokir Source Maps)"
+      language: "nginx"
+      snippet: |
+        autoindex off;
+        location ~* \.map$ { deny all; return 404; }
+  verification_steps:
+    - "Jalankan ulang Standard Safe Audit dan pastikan domain PASSIVE_HTML_SURFACE bersih."
+  references:
+    - "W3C Subresource Integrity (SRI)"
+    - "OWASP ASVS V14.2.3 & V14.4.1"
+
+REM-CVE-PATCH:
+  title: "Perbarui Komponen/Pustaka yang Memiliki CVE Diketahui atau Berstatus End-of-Life"
+  summary: "Komponen publik yang usang dan memiliki CVE aktif (terutama dalam daftar CISA KEV) merupakan target utama eksploitasi otomatis."
+  rollout_strategy:
+    - "Konfirmasi versi aktual paket/OS (periksa apakah distro OS telah menerapkan security backport)."
+    - "Lakukan pembaruan ke versi stabil terbaru yang telah menambal CVE pada lingkungan staging terlebih dahulu."
+    - "Aktifkan dependabot / SCA berkala agar komponen tidak tertinggal."
+  stacks:
+    npm:
+      label: "Node.js / Frontend Dependencies"
+      language: "bash"
+      snippet: |
+        npm audit
+        npm update <nama-paket>
+    linux:
+      label: "Server OS / Web Server Patching"
+      language: "bash"
+      snippet: |
+        sudo apt update && sudo apt upgrade -y
+  verification_steps:
+    - "Pastikan versi komponen telah diperbarui dan verifikasi ulang dengan VulnSc4nn315."
+  references:
+    - "CISA Known Exploited Vulnerabilities (KEV) Catalog"
+    - "OSV.dev Open Source Vulnerability Database"
+
+REM-CMP-META:
+  title: "Publikasikan /.well-known/security.txt (RFC 9116) & Lindungi Path Sensitif dengan Access Control"
+  summary: "Menyediakan kanal pelaporan kerentanan resmi dan memastikan path sensitif tidak hanya mengandalkan robots.txt."
+  rollout_strategy:
+    - "Buat file /.well-known/security.txt dengan bidang Contact dan Expires (< 1 tahun ke depan)."
+    - "Pastikan seluruh jalur di robots.txt Disallow dilindungi autentikasi/otorisasi di sisi server."
+  stacks:
+    security_txt:
+      label: "/.well-known/security.txt (RFC 9116)"
+      language: "text"
+      snippet: |
+        Contact: mailto:security@example.com
+        Expires: 2028-01-01T00:00:00.000Z
+        Preferred-Languages: id, en
+        Canonical: https://example.com/.well-known/security.txt
+    nginx:
+      label: "Nginx Access Control"
+      language: "nginx"
+      snippet: |
+        location ^~ /admin {
+            allow 10.0.0.0/8;
+            deny all;
+        }
+  verification_steps:
+    - "Buka https://<domain>/.well-known/security.txt dan pastikan status 200 OK."
+  references:
+    - "RFC 9116 (A File Format to Aid in Security Vulnerability Disclosure)"
+
+REM-HYG-EXPOSURE:
+  title: "Blokir Akses Publik ke Berkas Konfigurasi, VCS (.git/.env), Backup, & Endpoint Debug"
+  summary: "Eksposur file .git, .env, backup, atau endpoint diagnostik secara publik dapat membocorkan kode sumber dan kredensial kritis."
+  rollout_strategy:
+    - "SEGERA blokir akses file tersembunyi (dotfile) & backup di level web server."
+    - "Jika .env atau kunci sempat terekspos ke publik, lakukan ROTASI SEMUA KREDENSIAL & API KEY segera."
+    - "Nonaktifkan mode debug, phpinfo, Swagger/GraphQL introspection di lingkungan produksi."
+  stacks:
+    nginx:
+      label: "Nginx (Blokir Dotfiles, Backup, & Debug)"
+      language: "nginx"
+      snippet: |
+        # Blokir semua dotfiles kecuali .well-known
+        location ~ /\.(?!well-known).* {
+            deny all;
+            return 404;
+        }
+        # Blokir file backup & konfigurasi sensitif
+        location ~* \.(bak|old|orig|sql|env|ini|log|swp)$ {
+            deny all;
+            return 404;
+        }
+    apache:
+      label: "Apache HTTPD (.htaccess / VirtualHost)"
+      language: "apache"
+      snippet: |
+        <FilesMatch "^(\.env|\.git|\.DS_Store|.*\.(bak|old|sql|log))$">
+            Require all denied
+        </FilesMatch>
+    fastapi:
+      label: "FastAPI (Matikan Docs di Produksi)"
+      language: "python"
+      snippet: |
+        app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+  verification_steps:
+    - "Pastikan /.git/HEAD, /.env, dan endpoint debug mengembalikan HTTP 404."
+    - "Rotasi kredensial apabila sebelumnya sempat dapat diakses publik."
+  references:
+    - "OWASP A05:2021 Security Misconfiguration"
+    - "OWASP WSTG-CONF-04 & WSTG-CONF-05"
+
+REM-HYG-HTTP-CACHE:
+  title: "Batasi Metode HTTP, Validasi Host Header, & Amankan Kebijakan Cache/Error"
+  summary: "Mencegah HTTP method abuse, Host header injection, Web Cache Deception, dan kebocoran stack trace pada halaman error."
+  rollout_strategy:
+    - "Izinkan hanya metode HTTP yang benar-benar digunakan aplikasi (GET, HEAD, POST, dsb.)."
+    - "Tetapkan server_name eksplisit di reverse proxy dan abaikan X-Forwarded-Host dari klien tak tepercaya."
+    - "Pastikan respons ber-cookie selalu menggunakan Cache-Control: private, no-store."
+  stacks:
+    nginx:
+      label: "Nginx (Validasi Host & Batasi Metode)"
+      language: "nginx"
+      snippet: |
+        server {
+            listen 443 ssl http2;
+            server_name _;
+            return 444; # Tolak Host header tak dikenal
+        }
+        # Di server block sah:
+        if ($request_method !~ ^(GET|HEAD|POST)$) {
+            return 405;
+        }
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host "";
+    django:
+      label: "Django (ALLOWED_HOSTS & Error Handling)"
+      language: "python"
+      snippet: |
+        DEBUG = False
+        ALLOWED_HOSTS = ["example.com", "www.example.com"]
+  verification_steps:
+    - "Uji ulang di VulnSc4nn315 dan pastikan seluruh aturan SAFE_ACTIVE_HYGIENE berstatus PASS."
+  references:
+    - "OWASP ASVS V14.5.1 & V8.2.1"
+    - "CWE-644 · CWE-524 · CWE-749"
+
+REM-SAST-SQLI:
+  title: "Gunakan Parameterized Queries / Prepared Statements untuk Mencegah SQL Injection"
+  summary: "Pisahkan struktur perintah SQL dari data input pengguna menggunakan bind parameters (?, %s, $1) atau ORM terpercaya."
+  rollout_strategy:
+    - "Ganti seluruh interpolasi string (f-string, +, template literal) pada query SQL dengan placeholder parameter."
+    - "Terapkan validasi tipe data ketat (Pydantic/Zod) sebelum mencapai lapisan database."
+  stacks:
+    python:
+      label: "Python (Parameterized Query)"
+      language: "python"
+      snippet: |
+        # AMAN: gunakan placeholder parameter, bukan f-string
+        cursor.execute("SELECT id, email FROM users WHERE email = %s", (user_email,))
+    nodejs:
+      label: "Node.js (pg / mysql2)"
+      language: "javascript"
+      snippet: |
+        // AMAN: gunakan parameterized query
+        await db.query("SELECT id, email FROM users WHERE email = $1", [userEmail]);
+    php:
+      label: "PHP (PDO Prepared Statement)"
+      language: "php"
+      snippet: |
+        $stmt = $pdo->prepare("SELECT id, email FROM users WHERE email = :email");
+        $stmt->execute(["email" => $userEmail]);
+  verification_steps:
+    - "Jalankan ulang Local SAST di VulnSc4nn315 dan pastikan VS315-SAST-001 hilang."
+  references:
+    - "OWASP SQL Injection Prevention Cheat Sheet"
+    - "CWE-89"
+
+REM-SAST-XSS:
+  title: "Gunakan Auto-Escaping Kontekstual & Sanitasi DOM (Anti-XSS)"
+  summary: "Hindari penyisipan HTML mentah (innerHTML, dangerouslySetInnerHTML, mark_safe, {!! !!}); gunakan textContent atau sanitasi DOMPurify."
+  rollout_strategy:
+    - "Ubah .innerHTML menjadi .textContent bila data hanya berupa teks."
+    - "Jika HTML kaya benar-benar diperlukan, sanitasi terlebih dahulu dengan DOMPurify (JS) atau Bleach/nh3 (Python)."
+  stacks:
+    javascript:
+      label: "JavaScript / React Aman"
+      language: "javascript"
+      snippet: |
+        // AMAN untuk teks biasa:
+        element.textContent = untrustedText;
+        // AMAN jika memang butuh HTML terformat:
+        import DOMPurify from "dompurify";
+        element.innerHTML = DOMPurify.sanitize(untrustedHtml);
+    php:
+      label: "Laravel Blade Aman"
+      language: "php"
+      snippet: |
+        {{-- Gunakan kurung kurawal ganda agar otomatis di-escape --}}
+        <div>{{ $userInput }}</div>
+  verification_steps:
+    - "Verifikasi tidak ada lagi sink HTML tak tersanitasi pada hasil SAST."
+  references:
+    - "OWASP Cross Site Scripting Prevention Cheat Sheet"
+
+REM-SAST-CMDI:
+  title: "Hindari Eksekusi Shell & Gunakan Array Argumen (Anti-Command Injection)"
+  summary: "Jangan pernah meneruskan input pengguna ke os.system, subprocess(shell=True), child_process.exec, atau shell_exec."
+  rollout_strategy:
+    - "Gunakan pustaka native bahasa pemrograman bila tersedia."
+    - "Jika proses eksternal wajib dipanggil, gunakan daftar argumen (shell=False / execFile) + allowlist ketat."
+  stacks:
+    python:
+      label: "Python (subprocess shell=False)"
+      language: "python"
+      snippet: |
+        import subprocess
+        # AMAN: array argumen eksplisit dengan shell=False
+        subprocess.run(["/usr/bin/convert", safe_src, safe_dst], shell=False, check=True)
+    nodejs:
+      label: "Node.js (execFile)"
+      language: "javascript"
+      snippet: |
+        import { execFile } from "node:child_process";
+        execFile("/usr/bin/git", ["status", "--short"], { shell: false }, cb);
+  verification_steps:
+    - "Re-scan repositori di VulnSc4nn315 dan pastikan VS315-SAST-003 hilang."
+  references:
+    - "OWASP OS Command Injection Defense Cheat Sheet"
+
+REM-SAST-DESER:
+  title: "Hapus eval()/pickle/unserialize dan Gunakan Format Data Aman (JSON / yaml.safe_load)"
+  summary: "Deserialisasi objek native atau eval() pada data eksternal dapat langsung memicu Remote Code Execution."
+  rollout_strategy:
+    - "Ganti pickle.loads/unserialize dengan JSON + validasi skema (Pydantic/JSON Schema)."
+    - "Ganti yaml.load() dengan yaml.safe_load()."
+  stacks:
+    python:
+      label: "Python Aman (JSON & yaml.safe_load)"
+      language: "python"
+      snippet: |
+        import json, yaml
+        data = json.loads(raw_payload)
+        cfg = yaml.safe_load(raw_yaml)
+    javascript:
+      label: "JavaScript Aman"
+      language: "javascript"
+      snippet: |
+        // Ganti eval(str) dengan JSON.parse(str)
+        const obj = JSON.parse(rawPayload);
+  verification_steps:
+    - "Pastikan seluruh penggunaan eval/pickle/yaml.load tak aman telah diganti."
+  references:
+    - "OWASP Deserialization Cheat Sheet"
+
+REM-SAST-CRYPTO:
+  title: "Gunakan Algoritma Kriptografi Modern (Argon2id / bcrypt / SHA-256 / CSPRNG)"
+  summary: "MD5 dan SHA-1 sudah tidak aman untuk integritas keamanan maupun hashing kata sandi."
+  rollout_strategy:
+    - "Untuk kata sandi: gunakan Argon2id atau bcrypt."
+    - "Untuk integritas data: gunakan SHA-256/SHA-3; untuk token acak: gunakan secrets / crypto.randomBytes."
+  stacks:
+    python:
+      label: "Python (hashlib.sha256 & secrets)"
+      language: "python"
+      snippet: |
+        import hashlib, secrets
+        digest = hashlib.sha256(data).hexdigest()
+        token = secrets.token_urlsafe(32)
+  verification_steps:
+    - "Jalankan ulang Local SAST dan pastikan VS315-SAST-007 hilang."
+  references:
+    - "OWASP Cryptographic Storage Cheat Sheet"
+
+REM-SAST-CONFIG:
+  title: "Aktifkan Validasi TLS, Verifikasi JWT Penuh, & Nonaktifkan Mode Debug di Produksi"
+  summary: "Pastikan verifikasi sertifikat TLS aktif, tanda tangan JWT selalu diverifikasi dengan algoritma eksplisit, dan DEBUG dikendalikan environment."
+  rollout_strategy:
+    - "Jangan pernah menonaktifkan verify=False / rejectUnauthorized: false / InsecureSkipVerify: true."
+    - "Baca flag DEBUG dari environment variable dengan default False."
+  stacks:
+    python:
+      label: "Python (JWT & TLS Aman)"
+      language: "python"
+      snippet: |
+        import os, jwt, requests
+        DEBUG = os.getenv("APP_DEBUG", "false").lower() == "true"
+        payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+        resp = requests.get("https://api.example.com", verify=True, timeout=10)
+  verification_steps:
+    - "Uji ulang di VulnSc4nn315 Local SAST."
+  references:
+    - "OWASP ASVS V3.5.3 · V9.2.1 · V14.3.2"
+
+REM-SEC-SECRETS:
+  title: "Hapus Hardcoded Secrets, Pindahkan ke Secret Manager / Env, & Rotasi Kredensial"
+  summary: "Kredensial yang tertanam di kode sumber (dan riwayat Git) harus dianggap telah bocor."
+  rollout_strategy:
+    - "Langkah 1: SEGERA rotasi / cabut API key, password DB, atau private key yang terdeteksi."
+    - "Langkah 2: Pindahkan nilai rahasia ke environment variable (.env masuk .gitignore) atau Secret Manager."
+    - "Langkah 3: Bersihkan riwayat Git (git filter-repo) jika sudah sempat ter-commit."
+  stacks:
+    env:
+      label: "Penggunaan Environment Variable Aman"
+      language: "python"
+      snippet: |
+        import os
+        API_KEY = os.environ["EXTERNAL_API_KEY"]  # Wajib disuntikkan saat runtime
+  verification_steps:
+    - "Pastikan file .env tercantum di .gitignore dan re-scan Local SAST bersih dari VS315-SEC-*."
+  references:
+    - "OWASP Secrets Management Cheat Sheet"
+
+REM-SCA-UPGRADE:
+  title: "Perbarui Dependensi Rentan ke Versi Aman (Fixed Version)"
+  summary: "Komponen pihak ketiga yang memiliki CVE diketahui merupakan jalur serangan supply-chain paling umum."
+  rollout_strategy:
+    - "Perbarui paket ke versi minimum aman (fixed_version) yang tertera pada temuan."
+    - "Jalankan suite uji otomatis proyek untuk memastikan kompatibilitas."
+  stacks:
+    npm:
+      label: "Node.js (npm)"
+      language: "bash"
+      snippet: |
+        npm install <nama-paket>@<fixed-version>
+        npm audit
+    python:
+      label: "Python (pip)"
+      language: "bash"
+      snippet: |
+        pip install --upgrade "<nama-paket>>=<fixed-version>"
+  verification_steps:
+    - "Jalankan ulang Local SAST/SCA dan ekspor CycloneDX SBOM terbaru."
+  references:
+    - "OSV.dev · CISA KEV · CycloneDX SBOM"
+
+REM-IAC-DOCKER:
+  title: "Keraskan Dockerfile & Docker Compose (Pin Versi, Non-Root USER, Tanpa .env/Privileged)"
+  summary: "Menjalankan kontainer sebagai non-root dengan base image terpin membatasi dampak jika terjadi kompromi aplikasi."
+  rollout_strategy:
+    - "Pin versi base image (misal python:3.12-slim) dan hindari :latest."
+    - "Tambahkan user non-root (USER appuser) dan jangan pernah menyalin file .env ke image."
+  stacks:
+    dockerfile:
+      label: "Dockerfile Hardened"
+      language: "dockerfile"
+      snippet: |
+        FROM python:3.12-slim
+        RUN useradd --create-home --uid 10001 appuser
+        WORKDIR /app
+        COPY --chown=appuser:appuser . .
+        USER appuser
+        CMD ["python3", "-m", "app"]
+  verification_steps:
+    - "Re-scan proyek di VulnSc4nn315 dan pastikan VS315-IAC-* bersih."
+  references:
+    - "OWASP Docker Security Cheat Sheet"

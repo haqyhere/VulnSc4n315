@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540" role="img" aria-label="VulnSc4nn315 Enterprise Workbench UI Preview">
+  <defs>
+    <linearGradient id="frameBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090b10"/>
+      <stop offset="100%" stop-color="#0c1018"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Window Frame -->
+  <rect width="1200" height="540" rx="14" fill="url(#frameBg)" stroke="#253149" stroke-width="1.5"/>
+
+  <!-- Browser Window Bar -->
+  <path d="M 1 14 Q 1 1 14 1 L 1186 1 Q 1199 1 1199 14 L 1199 36 L 1 36 Z" fill="#10141f"/>
+  <line x1="1" y1="36" x2="1199" y2="36" stroke="#1e273a" stroke-width="1"/>
+  <circle cx="22" cy="18" r="5" fill="#ef4444" fill-opacity="0.8"/>
+  <circle cx="40" cy="18" r="5" fill="#f59e0b" fill-opacity="0.8"/>
+  <circle cx="58" cy="18" r="5" fill="#10b981" fill-opacity="0.8"/>
+  <rect x="420" y="7" width="360" height="22" rx="6" fill="#090c12" stroke="#1f293b"/>
+  <text x="600" y="22" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="11">http://127.0.0.1:8315 · Finding &amp; Fix Studio</text>
+
+  <!-- Sidebar -->
+  <rect x="1" y="37" width="218" height="502" fill="#0e1118"/>
+  <line x1="219" y1="37" x2="219" y2="539" stroke="#1f2636" stroke-width="1"/>
+
+  <!-- Sidebar Brand -->
+  <rect x="16" y="52" width="28" height="28" rx="7" fill="#2563eb"/>
+  <path d="M30 58 L38 61 V67 C38 71.5 34.8 75 30 76.5 C25.2 75 22 71.5 22 67 V61 Z" fill="none" stroke="#fff" stroke-width="1.8"/>
+  <text x="54" y="64" fill="#f1f5f9" font-family="-apple-system, Segoe UI, sans-serif" font-size="13" font-weight="750">VulnSc4nn315</text>
+  <text x="54" y="78" fill="#7e8ca6" font-family="ui-monospace, monospace" font-size="10">Workbench · v1.2.0</text>
+  <line x1="16" y1="92" x2="202" y2="92" stroke="#1f2636"/>
+
+  <!-- Sidebar Nav Items -->
+  <g font-family="-apple-system, Segoe UI, sans-serif" font-size="12">
+    <text x="18" y="114" fill="#64748b" font-size="9.5" font-weight="700" letter-spacing="0.8">AUDIT ENGINES</text>
+    <text x="26" y="138" fill="#94a3b8">URL Security Audit</text>
+    <rect x="12" y="148" width="194" height="30" rx="7" fill="#3b82f6" fill-opacity="0.16" stroke="#3b82f6" stroke-opacity="0.45"/>
+    <text x="26" y="167" fill="#f8fafc" font-weight="650">Finding &amp; Fix Studio</text>
+    <text x="26" y="198" fill="#94a3b8">Local SAST &amp; SCA</text>
+
+    <text x="18" y="232" fill="#64748b" font-size="9.5" font-weight="700" letter-spacing="0.8">GOVERNANCE</text>
+    <text x="26" y="256" fill="#94a3b8">Domain Verification</text>
+    <text x="26" y="282" fill="#94a3b8">Diff &amp; Unified Report</text>
+    <text x="26" y="308" fill="#94a3b8">Audit Log &amp; Integrity</text>
+  </g>
+
+  <!-- Sidebar Telemetry Footer -->
+  <rect x="14" y="468" width="190" height="56" rx="8" fill="#131722" stroke="#1f2636"/>
+  <circle cx="28" cy="485" r="3.5" fill="#10b981"/>
+  <text x="38" y="489" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="10">127.0.0.1:8315 · Local</text>
+  <text x="24" y="506" fill="#7e8ca6" font-family="ui-monospace, monospace" font-size="9.5">Audit Chain: Verified (12)</text>
+
+  <!-- Top App Bar -->
+  <rect x="220" y="37" width="979" height="44" fill="#0e1118"/>
+  <line x1="220" y1="81" x2="1199" y2="81" stroke="#1f2636"/>
+  <text x="242" y="63" fill="#64748b" font-family="-apple-system, Segoe UI, sans-serif" font-size="12">VulnSc4nn315  /</text>
+  <text x="342" y="63" fill="#f1f5f9" font-family="-apple-system, Segoe UI, sans-serif" font-size="12" font-weight="650">Finding &amp; Fix Studio</text>
+
+  <rect x="900" y="47" width="164" height="24" rx="12" fill="#10b981" fill-opacity="0.14" stroke="#10b981" stroke-opacity="0.4"/>
+  <text x="982" y="63" text-anchor="middle" fill="#34d399" font-family="ui-monospace, monospace" font-size="10" font-weight="700">Read-Only · Zero-Exploit</text>
+  <rect x="1074" y="47" width="102" height="24" rx="6" fill="#191f2e" stroke="#2e3850"/>
+  <text x="1125" y="63" text-anchor="middle" fill="#e2e8f0" font-family="-apple-system, Segoe UI, sans-serif" font-size="10.5" font-weight="600">SARIF 2.1.0</text>
+
+  <!-- Executive Posture Hero Card -->
+  <rect x="242" y="98" width="934" height="122" rx="11" fill="#131722" stroke="#202737"/>
+
+  <!-- Circular Posture Gauge -->
+  <g transform="translate(306, 159)">
+    <circle cx="0" cy="0" r="39" fill="none" stroke="#1f2636" stroke-width="8"/>
+    <circle cx="0" cy="0" r="39" fill="none" stroke="#10b981" stroke-width="8" stroke-dasharray="224 245" stroke-linecap="round" transform="rotate(-90)"/>
+    <text x="0" y="-3" text-anchor="middle" fill="#f1f5f9" font-family="-apple-system, Segoe UI, sans-serif" font-size="22" font-weight="800">A+</text>
+    <text x="0" y="16" text-anchor="middle" fill="#7e8ca6" font-family="ui-monospace, monospace" font-size="11" font-weight="600">96/100</text>
+  </g>
+
+  <text x="372" y="126" fill="#f1f5f9" font-family="ui-monospace, monospace" font-size="14" font-weight="700">https://app.example-org.dev</text>
+  <rect x="614" y="112" width="164" height="20" rx="10" fill="#3b82f6" fill-opacity="0.14" stroke="#3b82f6" stroke-opacity="0.4"/>
+  <text x="696" y="125" text-anchor="middle" fill="#60a5fa" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700">Authorized: DNS_TXT</text>
+
+  <!-- SVG Severity Distribution Bar -->
+  <rect x="372" y="144" width="780" height="8" rx="4" fill="#191f2e"/>
+  <rect x="372" y="144" width="180" height="8" rx="3" fill="#3b82f6"/>
+  <rect x="556" y="144" width="190" height="8" rx="3" fill="#64748b"/>
+  <rect x="750" y="144" width="402" height="8" rx="3" fill="#10b981"/>
+
+  <!-- Severity Chips -->
+  <g transform="translate(372, 164)" font-family="ui-monospace, monospace" font-size="10" font-weight="700">
+    <rect width="74" height="20" rx="4" fill="#ef4444" fill-opacity="0.14" stroke="#ef4444" stroke-opacity="0.4"/>
+    <text x="37" y="14" text-anchor="middle" fill="#f87171">CRIT 0</text>
+    <rect x="82" width="74" height="20" rx="4" fill="#f97316" fill-opacity="0.14" stroke="#f97316" stroke-opacity="0.4"/>
+    <text x="119" y="14" text-anchor="middle" fill="#fb923c">HIGH 0</text>
+    <rect x="164" width="74" height="20" rx="4" fill="#f59e0b" fill-opacity="0.14" stroke="#f59e0b" stroke-opacity="0.4"/>
+    <text x="201" y="14" text-anchor="middle" fill="#fbbf24">MED 0</text>
+    <rect x="246" width="74" height="20" rx="4" fill="#3b82f6" fill-opacity="0.14" stroke="#3b82f6" stroke-opacity="0.4"/>
+    <text x="283" y="14" text-anchor="middle" fill="#60a5fa">LOW 2</text>
+    <rect x="328" width="78" height="20" rx="4" fill="#10b981" fill-opacity="0.14" stroke="#10b981" stroke-opacity="0.4"/>
+    <text x="367" y="14" text-anchor="middle" fill="#34d399">PASS 11</text>
+  </g>
+  <text x="372" y="205" fill="#7e8ca6" font-family="ui-monospace, monospace" font-size="10">OWASP TOP 10:2021 · A02:Cryptographic Failures · A05:Security Misconfiguration</text>
+
+  <!-- Master-Detail Studio Split -->
+  <!-- Left Master List -->
+  <rect x="242" y="236" width="332" height="284" rx="11" fill="#131722" stroke="#202737"/>
+  <text x="258" y="260" fill="#7e8ca6" font-family="ui-monospace, monospace" font-size="10" font-weight="700">5 FINDINGS · ↑ / ↓ NAVIGATE</text>
+
+  <!-- Selected Finding Card -->
+  <rect x="254" y="274" width="308" height="70" rx="8" fill="#3b82f6" fill-opacity="0.14" stroke="#3b82f6"/>
+  <rect x="254" y="274" width="3.5" height="70" rx="2" fill="#3b82f6"/>
+  <text x="268" y="294" fill="#60a5fa" font-family="ui-monospace, monospace" font-size="10" font-weight="700">LOW · VS315-HDR-007 · CVSS 2.6</text>
+  <text x="268" y="314" fill="#f1f5f9" font-family="-apple-system, Segoe UI, sans-serif" font-size="12" font-weight="650">Missing Permissions-Policy Header</text>
+  <text x="268" y="332" fill="#7e8ca6" font-family="ui-monospace, monospace" font-size="10">HTTP_SECURITY_HEADERS · CWE-693</text>
+
+  <!-- Second Card -->
+  <rect x="254" y="354" width="308" height="68" rx="8" fill="#0e1118" stroke="#202737"/>
+  <rect x="254" y="354" width="3.5" height="68" rx="2" fill="#10b981"/>
+  <text x="268" y="374" fill="#34d399" font-family="ui-monospace, monospace" font-size="10" font-weight="700">PASS · VS315-HDR-001 · CVSS 0.0</text>
+  <text x="268" y="394" fill="#e2e8f0" font-family="-apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600">Strong Content-Security-Policy Active</text>
+  <text x="268" y="411" fill="#7e8ca6" font-family="ui-monospace, monospace" font-size="10">HTTP_SECURITY_HEADERS · ASVS V14.4.3</text>
+
+  <!-- Third Card -->
+  <rect x="254" y="432" width="308" height="68" rx="8" fill="#0e1118" stroke="#202737"/>
+  <rect x="254" y="432" width="3.5" height="68" rx="2" fill="#64748b"/>
+  <text x="268" y="452" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10" font-weight="700">INFO · VS315-CMP-001 · RFC 9116</text>
+  <text x="268" y="472" fill="#e2e8f0" font-family="-apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600">Publish /.well-known/security.txt</text>
+  <text x="268" y="489" fill="#7e8ca6" font-family="ui-monospace, monospace" font-size="10">COMPLIANCE_METADATA · VDP Ready</text>
+
+  <!-- Right Detail & Remediation Studio -->
+  <rect x="590" y="236" width="586" height="284" rx="11" fill="#131722" stroke="#202737"/>
+  <text x="612" y="266" fill="#f1f5f9" font-family="-apple-system, Segoe UI, sans-serif" font-size="15.5" font-weight="750">Missing Permissions-Policy Header</text>
+
+  <!-- CVSS Meter -->
+  <rect x="612" y="278" width="542" height="32" rx="7" fill="#0e1118" stroke="#202737"/>
+  <text x="626" y="298" fill="#7e8ca6" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700">CVSS v3.1  2.6</text>
+  <rect x="726" y="290" width="120" height="7" rx="3.5" fill="#1f2636"/>
+  <rect x="726" y="290" width="36" height="7" rx="3.5" fill="#3b82f6"/>
+  <text x="860" y="298" fill="#7e8ca6" font-family="ui-monospace, monospace" font-size="10">CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:N/A:N</text>
+
+  <!-- Detail Tabs -->
+  <line x1="612" y1="342" x2="1154" y2="342" stroke="#202737"/>
+  <text x="618" y="334" fill="#7e8ca6" font-family="-apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600">Overview &amp; Evidence</text>
+  <text x="760" y="334" fill="#7e8ca6" font-family="-apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600">Standards Matrix</text>
+  <text x="892" y="334" fill="#3b82f6" font-family="-apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700">Remediation Studio</text>
+  <rect x="886" y="340" width="124" height="2.5" fill="#3b82f6"/>
+
+  <!-- Stack Pills -->
+  <g transform="translate(612, 356)" font-family="-apple-system, Segoe UI, sans-serif" font-size="11" font-weight="650">
+    <rect width="62" height="24" rx="5" fill="#3b82f6"/>
+    <text x="31" y="16" text-anchor="middle" fill="#fff">Nginx</text>
+    <rect x="70" width="68" height="24" rx="5" fill="#0e1118" stroke="#202737"/>
+    <text x="104" y="16" text-anchor="middle" fill="#94a3b8">Apache</text>
+    <rect x="146" width="76" height="24" rx="5" fill="#0e1118" stroke="#202737"/>
+    <text x="184" y="16" text-anchor="middle" fill="#94a3b8">Express</text>
+    <rect x="230" width="70" height="24" rx="5" fill="#0e1118" stroke="#202737"/>
+    <text x="265" y="16" text-anchor="middle" fill="#94a3b8">Django</text>
+  </g>
+
+  <!-- Code Frame -->
+  <rect x="612" y="392" width="542" height="110" rx="8" fill="#07090e" stroke="#2a3852"/>
+  <rect x="613" y="393" width="540" height="26" rx="7" fill="#111622"/>
+  <text x="626" y="410" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10.5">Nginx · server {}</text>
+  <rect x="1096" y="397" width="46" height="18" rx="4" fill="#1e293b" stroke="#334155"/>
+  <text x="1119" y="409" text-anchor="middle" fill="#e2e8f0" font-family="-apple-system, Segoe UI, sans-serif" font-size="9.5" font-weight="600">Copy</text>
+
+  <text x="626" y="442" fill="#93c5fd" font-family="ui-monospace, monospace" font-size="11.5">add_header Permissions-Policy</text>
+  <text x="626" y="462" fill="#6ee7b7" font-family="ui-monospace, monospace" font-size="11.5">  "camera=(), microphone=(), geolocation=(), payment=()" always;</text>
+  <text x="626" y="486" fill="#64748b" font-family="ui-monospace, monospace" font-size="10.5"># Verified against OWASP ASVS 4.0.3 &amp; ISO/IEC 27001:2022 A.8.9</text>
+</svg>

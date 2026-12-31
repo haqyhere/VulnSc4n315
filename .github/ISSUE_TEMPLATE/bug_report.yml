@@ -1,0 +1,33 @@
+name: Bug Report
+description: Report an unexpected error, crash, or UI issue in VulnSc4nn315
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do **not** report security vulnerabilities in VulnSc4nn315 via public issues. Review `SECURITY.md` first.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear, concise description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Launch `./run.sh`
+        2. Select mode ...
+        3. Observe error ...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "OS (e.g., Kali Linux / Ubuntu 24.04), Python 3.12, Browser"
+    validations:
+      required: true

@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VulnSc4nn315 — Enterprise Safe Web Security Workbench</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Lompat ke konten utama</a>
+
+  <div class="app-shell">
+    <!-- ==================== SIDEBAR NAVIGATION ==================== -->
+    <aside class="sidebar" id="sidebar" aria-label="Navigasi Aplikasi">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-name">VulnSc4nn315</div>
+          <div class="brand-ver">AppSec Workbench · <span id="brandVersion">v1.1</span></div>
+        </div>
+      </div>
+
+      <div class="nav-scroll">
+        <div class="nav-group-label">Audit Engines</div>
+        <nav class="nav" aria-label="Audit Engines">
+          <button class="nav-item active" data-view="dashboard" type="button">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>
+            </svg>
+            <span class="nav-label">URL Security Audit</span>
+            <span class="nav-badge" id="navScanCount">0</span>
+          </button>
+
+          <button class="nav-item" data-view="report" type="button">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="9" y1="13" x2="15" y2="13"/>
+              <line x1="9" y1="17" x2="13" y2="17"/>
+            </svg>
+            <span class="nav-label">Finding &amp; Fix Studio</span>
+          </button>
+
+          <button class="nav-item" data-view="codeaudit" type="button">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="16 18 22 12 16 6"/>
+              <polyline points="8 6 2 12 8 18"/>
+              <line x1="14" y1="4" x2="10" y2="20"/>
+            </svg>
+            <span class="nav-label">Local SAST &amp; SCA</span>
+            <span class="nav-badge" id="navCodeCount">0</span>
+          </button>
+        </nav>
+
+        <div class="nav-group-label">Governance &amp; Compliance</div>
+        <nav class="nav" aria-label="Governance &amp; Compliance">
+          <button class="nav-item" data-view="verify" type="button">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="M9 12l2 2 4-4"/>
+            </svg>
+            <span class="nav-label">Domain Verification</span>
+          </button>
+
+          <button class="nav-item" data-view="diff" type="button">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="20" x2="18" y2="10"/>
+              <line x1="12" y1="20" x2="12" y2="4"/>
+              <line x1="6" y1="20" x2="6" y2="14"/>
+            </svg>
+            <span class="nav-label">Diff &amp; Unified Report</span>
+          </button>
+
+          <button class="nav-item" data-view="audit" type="button">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            <span class="nav-label">Audit Log &amp; Integrity</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sys-card">
+          <div class="sys-row">
+            <span class="status-led" id="serverLed"></span>
+            <span class="mono-xs" id="serverBindText">127.0.0.1:8315 · Local</span>
+          </div>
+          <div class="sys-meta" id="auditStatusPill">Audit Chain: Memeriksa...</div>
+          <div class="sys-meta" id="healthChip">9 URL Domains · SAST/SCA</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== CONTENT COLUMN ==================== -->
+    <div class="content-column">
+      <header class="app-header">
+        <div class="header-left">
+          <button class="icon-btn mobile-only" id="btnToggleSidebar" type="button" aria-label="Buka navigasi">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6"/>
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+          <div class="breadcrumb" aria-label="Lokasi halaman">
+            <span class="crumb-root">VulnSc4nn315</span>
+            <span class="crumb-sep">/</span>
+            <span class="crumb-current" id="headerBreadcrumb">URL Security Audit</span>
+          </div>
+        </div>
+
+        <div class="header-right">
+          <span class="posture-pill" title="Kontrak keamanan non-destruktif baca-saja">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z"/>
+            </svg>
+            <span>Read-Only · Zero-Exploit</span>
+          </span>
+          <button id="btnDemoSelf" class="btn btn-secondary btn-sm" type="button">Quick Self-Audit</button>
+          <button id="btnThemeToggle" class="icon-btn" type="button" aria-label="Ganti tema tampilan" title="Ganti tema Gelap / Terang">
+            <svg id="themeIconSun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5"/>
+              <line x1="12" y1="1" x2="12" y2="3"/>
+              <line x1="12" y1="21" x2="12" y2="23"/>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+              <line x1="1" y1="12" x2="3" y2="12"/>
+              <line x1="21" y1="12" x2="23" y2="12"/>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            </svg>
+            <svg id="themeIconMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="main" id="main-content">
+        <!-- ==================== VIEW 1: URL SECURITY AUDIT ==================== -->
+        <section id="view-dashboard" class="view active" aria-labelledby="heading-dashboard">
+          <div class="page-head">
+            <div>
+              <h1 id="heading-dashboard">URL Security Audit</h1>
+              <p class="lead">Audit keamanan aplikasi web berstandar OWASP Top 10, ASVS 4.0.3, WSTG v4.2, CWE, CVSS v3.1/v4.0, dan ISO/IEC 27001 secara non-destruktif.</p>
+            </div>
+          </div>
+
+          <!-- KPI EXECUTIVE STRIP -->
+          <div class="kpi-grid" id="dashboardKpis">
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-lbl">Total URL Audits</span>
+                <span class="kpi-ico ico-blue" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/></svg>
+                </span>
+              </div>
+              <div class="kpi-val" id="kpiTotalScans">0</div>
+              <div class="kpi-sub" id="kpiTotalSub">Siap memulai audit pertama</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-lbl">Rata-rata Postur</span>
+                <span class="kpi-ico ico-emerald" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z"/></svg>
+                </span>
+              </div>
+              <div class="kpi-val" id="kpiAvgScore">-</div>
+              <div class="kpi-sub" id="kpiAvgSub">Skala 0–100 (Grade A+–F)</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-lbl">Local SAST &amp; SCA</span>
+                <span class="kpi-ico ico-amber" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                </span>
+              </div>
+              <div class="kpi-val" id="kpiCodeScans">0</div>
+              <div class="kpi-sub">Analisis statis · Zero execution</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-lbl">Cakupan Standar</span>
+                <span class="kpi-ico ico-slate" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                </span>
+              </div>
+              <div class="kpi-val">57 URL + SAST</div>
+              <div class="kpi-sub">9 Domain · SARIF 2.1.0 &amp; SBOM</div>
+            </article>
+          </div>
+
+          <!-- SCAN LAUNCHER WORKBENCH -->
+          <div class="card card-launcher">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Konfigurasi Pemindaian Target</h2>
+                <p class="card-subtitle">Pilih mode kepatuhan hukum yang sesuai dengan otorisasi Anda.</p>
+              </div>
+              <span class="chip chip-neutral" id="launcherScopeHint">9 Domain · 57 Aturan</span>
+            </div>
+
+            <div class="mode-switch" role="tablist" aria-label="Mode Pemindaian">
+              <button id="modeOwnedBtn" class="mode-tab active" data-mode="owned_verified" role="tab" aria-selected="true" type="button">
+                <div class="mode-head">
+                  <span class="mode-title">Owned / Local Target</span>
+                  <span class="chip chip-blue">Full 9 Domains</span>
+                </div>
+                <div class="mode-desc">57 aturan lengkap (termasuk Safe Active Hygiene) untuk localhost, staging, atau domain publik terverifikasi.</div>
+              </button>
+
+              <button id="modeVdpBtn" class="mode-tab" data-mode="bug_bounty_vdp" role="tab" aria-selected="false" type="button">
+                <div class="mode-head">
+                  <span class="mode-title">Bug Bounty / VDP Mode</span>
+                  <span class="chip chip-amber">Passive-Only Lock</span>
+                </div>
+                <div class="mode-desc">Tanpa verifikasi kepemilikan DNS/file. Domain 9 aktif otomatis dikunci MATI, &le; 1 req/detik, maks 5 halaman.</div>
+              </button>
+            </div>
+
+            <div class="launcher-grid">
+              <div class="field field-url">
+                <label for="scanUrl">URL Target</label>
+                <div class="input-group">
+                  <input id="scanUrl" type="url" placeholder="https://app.domain-anda.id atau http://127.0.0.1:8080" autocomplete="off">
+                  <button id="btnCheckTier" class="btn btn-secondary" type="button">Cek Target</button>
+                </div>
+              </div>
+
+              <div class="field field-profile">
+                <label for="scanProfile">Profil Kedalaman</label>
+                <select id="scanProfile">
+                  <option value="quick">Quick Posture (1 halaman · Cepat)</option>
+                  <option value="standard" selected>Standard Audit (&le; 20 halaman)</option>
+                  <option value="deep">Deep Compliance (&le; 50 halaman)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- STRUCTURED TARGET CLASSIFICATION BAR -->
+            <div id="tierInfoBox" class="tier-strip hidden" aria-live="polite"></div>
+
+            <!-- BUG BOUNTY / VDP EXTRA PANEL -->
+            <div id="vdpFieldsPanel" class="subcard subcard-amber hidden">
+              <div class="subcard-head">
+                <div>
+                  <div class="subcard-title">Hard Passive-Only Lock Aktif</div>
+                  <div class="muted-sm">Probing sensitif (Domain 9) dikunci MATI secara kriptografis dalam orkestrator. Wajib mencantumkan tautan kebijakan VDP / Bug Bounty resmi.</div>
+                </div>
+                <button id="btnAutoVdp" class="btn btn-secondary btn-sm" type="button">Auto-Cek security.txt</button>
+              </div>
+
+              <div class="field">
+                <label for="vdpProgramUrl">URL Program Bug Bounty / Kebijakan VDP Resmi</label>
+                <input id="vdpProgramUrl" type="url" placeholder="https://hackerone.com/program atau https://target.com/.well-known/security.txt">
+              </div>
+
+              <div id="vdpLookupInfo" class="notice notice-info hidden" aria-live="polite"></div>
+
+              <label class="check-row">
+                <input type="checkbox" id="vdpScopeCheckbox">
+                <span>Saya menyatakan URL target ini tercantum secara eksplisit sebagai <strong>In-Scope</strong> pada program Bug Bounty / VDP tersebut dan saya mematuhi seluruh aturannya.</span>
+              </label>
+            </div>
+
+            <div class="consent-footer">
+              <label class="check-row">
+                <input type="checkbox" id="roeCheckbox">
+                <span><strong>Rules of Engagement (RoE):</strong> Audit ini sah sesuai regulasi (UU ITE, UU PDP, NIST SP 800-115) dalam mode baca-saja non-destruktif tanpa eksploitasi.</span>
+              </label>
+
+              <div class="btn-row">
+                <button id="btnGoVerify" class="btn btn-ghost hidden" type="button">Verifikasi Kepemilikan</button>
+                <button id="btnStartScan" class="btn btn-primary" type="button">Mulai Safe Scan</button>
+              </div>
+            </div>
+
+            <div id="scanFormMessage" class="notice hidden" role="alert"></div>
+          </div>
+
+          <!-- LIVE SCAN TELEMETRY (7-STAGE PIPELINE) -->
+          <div id="liveScanPanel" class="card card-live hidden" aria-live="polite">
+            <div class="card-header">
+              <div>
+                <div class="live-title-row">
+                  <span class="pulse-ring"></span>
+                  <h2 class="card-title" id="liveScanTitle">Memindai Target...</h2>
+                </div>
+                <p class="card-subtitle" id="liveScanStage">Menginisialisasi pipeline inspeksi aman...</p>
+              </div>
+              <button id="btnStopScan" class="btn btn-danger btn-sm" type="button">Graceful Stop</button>
+            </div>
+
+            <div class="stage-stepper" id="liveStepper" aria-label="Tahap Pemindaian">
+              <div class="stage-step active" data-step="0"><span>1</span>Pre-Flight</div>
+              <div class="stage-step" data-step="1"><span>2</span>TLS &amp; DNS</div>
+              <div class="stage-step" data-step="2"><span>3</span>Safe Crawl</div>
+              <div class="stage-step" data-step="3"><span>4</span>9-Domain Analysis</div>
+              <div class="stage-step" data-step="4"><span>5</span>Scoring</div>
+              <div class="stage-step" data-step="5"><span>6</span>Finalize</div>
+            </div>
+
+            <div class="svg-progress-wrap" id="liveProgressSlot"></div>
+
+            <div class="telemetry-grid">
+              <div class="telemetry-item">
+                <span class="kpi-lbl">Progres</span>
+                <strong class="mono-md" id="livePct">0%</strong>
+              </div>
+              <div class="telemetry-item">
+                <span class="kpi-lbl">Requests Sent</span>
+                <strong class="mono-md" id="liveReqs">0</strong>
+              </div>
+              <div class="telemetry-item">
+                <span class="kpi-lbl">Halaman Diinspeksi</span>
+                <strong class="mono-md" id="livePages">0</strong>
+              </div>
+              <div class="telemetry-item">
+                <span class="kpi-lbl">Circuit Breaker</span>
+                <strong class="mono-md txt-emerald" id="liveBreaker">Healthy</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- RECENT SCANS HISTORY TABLE -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Riwayat Pemindaian URL</h2>
+                <p class="card-subtitle">Klik baris atau tombol Inspeksi untuk membuka Finding &amp; Fix Studio.</p>
+              </div>
+              <div class="toolbar-inline">
+                <input id="historySearch" class="input-compact" type="search" placeholder="Cari domain atau status...">
+                <button id="btnRefreshScans" class="btn btn-secondary btn-sm" type="button">Refresh</button>
+              </div>
+            </div>
+            <div id="recentScansList" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 2: FINDING & FIX STUDIO ==================== -->
+        <section id="view-report" class="view" aria-labelledby="repTitle">
+          <div class="page-head">
+            <div>
+              <h1 id="repTitle">Finding &amp; Fix Studio</h1>
+              <p class="lead" id="repSubtitle">Tinjau temuan kerentanan, bukti teredaksi, pemetaan standar internasional, serta potongan kode remediasi multi-stack.</p>
+            </div>
+            <div class="btn-row" id="repExportBar">
+              <button class="btn btn-ghost btn-sm" id="btnCompareFromReport" type="button">Compare Diff</button>
+              <button class="btn btn-secondary btn-sm" data-export="html" type="button">HTML / PDF</button>
+              <button class="btn btn-secondary btn-sm" data-export="md" type="button">Markdown</button>
+              <button class="btn btn-secondary btn-sm" data-export="json" type="button">JSON</button>
+              <button class="btn btn-primary btn-sm" data-export="sarif" type="button">SARIF 2.1.0</button>
+            </div>
+          </div>
+
+          <div id="reportEmpty" class="card empty-state">
+            <div class="empty-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </div>
+            <h3>Belum Ada Laporan Terbuka</h3>
+            <p class="muted-sm">Pilih salah satu hasil pemindaian dari riwayat URL Security Audit atau jalankan pemindaian baru.</p>
+            <button id="btnEmptyGoDash" class="btn btn-primary btn-sm" type="button">Ke URL Security Audit</button>
+          </div>
+
+          <div id="reportContainer" class="hidden">
+            <!-- EXECUTIVE POSTURE HERO -->
+            <div class="card score-hero">
+              <div id="repGaugeSlot" class="gauge-slot" aria-label="Security Posture Gauge"></div>
+              <div class="score-body">
+                <div class="score-top">
+                  <div class="score-origin-row">
+                    <span id="repOriginLabel" class="mono-lg"></span>
+                    <span id="repModeBadge" class="chip chip-neutral"></span>
+                  </div>
+                  <div id="repMetaLine" class="muted-sm"></div>
+                </div>
+
+                <div id="repDistBar" class="dist-svg-wrap" aria-label="Distribusi Severity"></div>
+                <div id="repSevPills" class="sev-pills-row"></div>
+
+                <div class="owasp-section" id="repOwaspSection">
+                  <span class="mini-label">OWASP Top 10:2021</span>
+                  <div id="repOwaspChips" class="owasp-chips"></div>
+                </div>
+
+                <div id="repHaltNote" class="notice notice-warn hidden"></div>
+              </div>
+            </div>
+
+            <!-- FILTER TOOLBAR -->
+            <div class="studio-toolbar">
+              <div class="sev-filter-group" id="sevQuickFilters" role="group" aria-label="Filter Tingkat Keparahan"></div>
+              <div class="studio-filter-inputs">
+                <select id="filterDomain" aria-label="Filter Domain">
+                  <option value="ALL">Semua Domain</option>
+                </select>
+                <input id="filterQuery" type="search" placeholder="Cari Rule ID, CWE, OWASP, atau judul..." aria-label="Cari temuan">
+              </div>
+            </div>
+
+            <!-- MASTER-DETAIL STUDIO -->
+            <div class="studio-split">
+              <div class="card studio-master">
+                <div class="master-head">
+                  <span class="mini-label" id="findingsCountLabel">0 Temuan</span>
+                  <span class="kbd-hint">&uarr; / &darr; navigasi</span>
+                </div>
+                <div class="studio-list" id="findingsList" role="listbox" aria-label="Daftar Temuan"></div>
+              </div>
+
+              <div class="card studio-detail" id="findingDetail" aria-live="polite">
+                <div class="empty-state compact">
+                  <p class="muted-sm">Pilih temuan di sisi kiri untuk melihat analisis bukti, standar, dan solusi perbaikan.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 3: LOCAL SAST & SCA ==================== -->
+        <section id="view-codeaudit" class="view" aria-labelledby="heading-codeaudit">
+          <div class="page-head">
+            <div>
+              <h1 id="heading-codeaudit">Local Code &amp; Dependency Audit (SAST &amp; SCA)</h1>
+              <p class="lead">Analisis statis 100% lokal (Zero Execution · Workspace Path Jail) untuk menemukan SQLi, XSS, CMDi, Hardcoded Secrets, CVE dependensi, dan Dockerfile hygiene.</p>
+            </div>
+            <span class="chip chip-emerald">STATIC ONLY · SYMLINK JAIL ACTIVE</span>
+          </div>
+
+          <div class="card">
+            <div class="launcher-grid">
+              <div class="field field-url">
+                <label for="codeWorkspacePath">Path Absolut Direktori Proyek Lokal</label>
+                <div class="input-group">
+                  <input id="codeWorkspacePath" type="search" placeholder="/path/to/your-web-project" autocomplete="off">
+                  <button id="btnRunCodeScan" class="btn btn-primary" type="button">Pindai Kode Lokal</button>
+                </div>
+              </div>
+            </div>
+            <div id="codeScanMsg" class="notice hidden" aria-live="polite"></div>
+          </div>
+
+          <div id="codeResultCard" class="hidden">
+            <div class="card score-hero">
+              <div id="codeGaugeSlot" class="gauge-slot"></div>
+              <div class="score-body">
+                <div class="card-header no-margin">
+                  <div>
+                    <h2 class="card-title" id="codeResultTitle">Hasil Analisis Kode</h2>
+                    <div class="muted-sm" id="codeResultSummary"></div>
+                  </div>
+                  <div class="btn-row">
+                    <button id="btnExportCodeMd" class="btn btn-secondary btn-sm" type="button">Markdown</button>
+                    <button id="btnExportCodeSbom" class="btn btn-secondary btn-sm" type="button">CycloneDX SBOM</button>
+                    <button id="btnExportCodeSarif" class="btn btn-primary btn-sm" type="button">SARIF 2.1.0</button>
+                  </div>
+                </div>
+                <div id="codeDistBar" class="dist-svg-wrap"></div>
+                <div id="codeSevPills" class="sev-pills-row"></div>
+              </div>
+            </div>
+
+            <div class="subtab-bar" role="tablist">
+              <button class="subtab active" id="codeTabFindings" data-codetab="findings" role="tab" aria-selected="true" type="button">Code &amp; Secret Findings</button>
+              <button class="subtab" id="codeTabDeps" data-codetab="deps" role="tab" aria-selected="false" type="button">Dependencies &amp; SBOM</button>
+            </div>
+
+            <div id="codeFindingsPane" class="studio-split">
+              <div class="card studio-master">
+                <div class="master-head">
+                  <span class="mini-label" id="codeFindingsCountLabel">0 Temuan</span>
+                  <select id="codeSevFilter" class="select-xs" aria-label="Filter Severity Kode">
+                    <option value="ALL">Semua</option>
+                    <option value="CRITICAL">CRITICAL</option>
+                    <option value="HIGH">HIGH</option>
+                    <option value="MEDIUM">MEDIUM</option>
+                    <option value="LOW">LOW</option>
+                  </select>
+                </div>
+                <div class="studio-list" id="codeFindingsList"></div>
+              </div>
+              <div class="card studio-detail" id="codeFindingDetail">
+                <div class="empty-state compact">
+                  <p class="muted-sm">Pilih temuan kode untuk meninjau lokasi baris, cuplikan teredaksi, dan panduan perbaikan.</p>
+                </div>
+              </div>
+            </div>
+
+            <div id="codeDepsPane" class="card hidden">
+              <div class="card-header">
+                <h3 class="card-title">Inventaris Dependensi (SCA / CycloneDX 1.5)</h3>
+                <input id="codeDepSearch" class="input-compact" type="search" placeholder="Filter paket atau ekosistem...">
+              </div>
+              <div id="codeDepsWrap" class="table-wrap"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Riwayat Pemindaian Kode Lokal</h2>
+            </div>
+            <div id="codeHistoryWrap" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 4: DOMAIN VERIFICATION ==================== -->
+        <section id="view-verify" class="view" aria-labelledby="heading-verify">
+          <div class="page-head">
+            <div>
+              <h1 id="heading-verify">Domain Ownership Verification</h1>
+              <p class="lead">Diperlukan untuk mengaktifkan <strong>Full 9-Domain Audit (termasuk Domain 9 Safe Active Hygiene)</strong> pada domain publik milik sendiri. Untuk Bug Bounty/VDP tanpa kepemilikan, gunakan <strong>Bug Bounty / VDP Mode</strong>.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="wizard-steps">
+              <div class="wiz-step active" id="wizStep1"><span>1</span>Generate Token</div>
+              <div class="wiz-step" id="wizStep2"><span>2</span>Pasang Bukti di Domain</div>
+              <div class="wiz-step" id="wizStep3"><span>3</span>Verifikasi Kriptografis</div>
+            </div>
+
+            <div class="launcher-grid">
+              <div class="field field-url">
+                <label for="verifyUrl">URL Domain Publik Milik Sendiri</label>
+                <div class="input-group">
+                  <input id="verifyUrl" type="url" placeholder="https://app.organisasi-anda.id" autocomplete="off">
+                  <button id="btnInitVerify" class="btn btn-primary" type="button">Buat Token Verifikasi</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="verifyError" class="notice hidden" role="alert"></div>
+
+            <div id="verifyChallengeBox" class="subcard hidden">
+              <div class="token-bar">
+                <div>
+                  <div class="mini-label">Token Verifikasi Unik (Aktif 24 Jam Setelah Lolos)</div>
+                  <code id="verifyTokenDisplay" class="mono-lg"></code>
+                </div>
+                <button id="btnCopyVerifyToken" class="btn btn-secondary btn-sm" type="button">Salin Token</button>
+              </div>
+
+              <div class="proof-grid">
+                <div class="proof-card active" data-method="DNS_TXT">
+                  <div class="proof-head">
+                    <h4>1. DNS TXT Record</h4>
+                    <span class="chip chip-blue">Direkomendasikan</span>
+                  </div>
+                  <div class="code-frame">
+                    <div class="code-frame-head"><span>DNS TXT</span><button class="btn-copy-mini" data-copy-target="instrDns" type="button">Copy</button></div>
+                    <pre id="instrDns"></pre>
+                  </div>
+                </div>
+
+                <div class="proof-card" data-method="WELL_KNOWN">
+                  <div class="proof-head">
+                    <h4>2. Well-Known File</h4>
+                    <span class="chip chip-neutral">HTTPS File</span>
+                  </div>
+                  <div class="code-frame">
+                    <div class="code-frame-head"><span>/.well-known/</span><button class="btn-copy-mini" data-copy-target="instrWellKnown" type="button">Copy</button></div>
+                    <pre id="instrWellKnown"></pre>
+                  </div>
+                </div>
+
+                <div class="proof-card" data-method="HTML_META">
+                  <div class="proof-head">
+                    <h4>3. HTML Meta Tag</h4>
+                    <span class="chip chip-neutral">&lt;head&gt;</span>
+                  </div>
+                  <div class="code-frame">
+                    <div class="code-frame-head"><span>HTML</span><button class="btn-copy-mini" data-copy-target="instrMeta" type="button">Copy</button></div>
+                    <pre id="instrMeta"></pre>
+                  </div>
+                </div>
+              </div>
+
+              <div class="verify-action-bar">
+                <div class="field inline-field">
+                  <label for="verifyMethod">Metode Terpasang</label>
+                  <select id="verifyMethod">
+                    <option value="DNS_TXT">DNS TXT Record</option>
+                    <option value="WELL_KNOWN">/.well-known/vulnsc4nn315-verify.txt</option>
+                    <option value="HTML_META">HTML Meta Tag</option>
+                  </select>
+                </div>
+                <button id="btnCheckVerify" class="btn btn-primary" type="button">Verifikasi Kepemilikan Sekarang</button>
+              </div>
+              <div id="verifyCheckResult" class="notice hidden" aria-live="polite"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 5: DIFF & UNIFIED REPORT ==================== -->
+        <section id="view-diff" class="view" aria-labelledby="heading-diff">
+          <div class="page-head">
+            <div>
+              <h1 id="heading-diff">Scan Diff &amp; Unified Defense-in-Depth Report</h1>
+              <p class="lead">Lacak progres perbaikan regresi antar-pemindaian URL atau gabungkan Runtime URL Audit + Local SAST/SCA menjadi laporan terpadu berstandar SARIF 2.1.0.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Regression Comparison (URL Scan Diff)</h2>
+                <p class="card-subtitle">Bandingkan baseline sebelum perbaikan dengan hasil setelah perbaikan.</p>
+              </div>
+            </div>
+            <div class="compare-grid">
+              <div class="field">
+                <label for="diffBase">Baseline (Sebelum Perbaikan)</label>
+                <select id="diffBase"></select>
+              </div>
+              <div class="field">
+                <label for="diffCompare">Compare (Setelah Perbaikan)</label>
+                <select id="diffCompare"></select>
+              </div>
+              <div class="field align-end">
+                <button id="btnRunDiff" class="btn btn-primary" type="button">Bandingkan</button>
+              </div>
+            </div>
+            <div id="diffOutput"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Unified Defense-in-Depth Report (URL + Local SAST/SCA)</h2>
+                <p class="card-subtitle">Gabungkan postur eksternal (Engine #1) dan analisis kode internal (Engine #2) dalam satu pandangan eksekutif.</p>
+              </div>
+            </div>
+            <div class="compare-grid">
+              <div class="field">
+                <label for="uniUrlScan">Engine #1 — URL Security Audit</label>
+                <select id="uniUrlScan"></select>
+              </div>
+              <div class="field">
+                <label for="uniCodeScan">Engine #2 — Local SAST &amp; SCA</label>
+                <select id="uniCodeScan"></select>
+              </div>
+              <div class="field align-end btn-row">
+                <button id="btnUnifiedJson" class="btn btn-secondary" type="button">Bangun Ringkasan</button>
+                <button id="btnUnifiedSarif" class="btn btn-primary" type="button">Export Unified SARIF</button>
+              </div>
+            </div>
+            <div id="unifiedOutput"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 6: AUDIT LOG & INTEGRITY ==================== -->
+        <section id="view-audit" class="view" aria-labelledby="heading-audit">
+          <div class="page-head">
+            <div>
+              <h1 id="heading-audit">Compliance &amp; Immutable Audit Log</h1>
+              <p class="lead">Setiap otorisasi, pemindaian, dan ekspor laporan dicatat secara append-only dengan rantai hash kriptografis SHA-256 (non-repudiation).</p>
+            </div>
+            <button id="btnVerifyAudit" class="btn btn-primary btn-sm" type="button">Verifikasi Hash Chain</button>
+          </div>
+
+          <div id="auditIntegrityBanner"></div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Jejak Audit Kriptografis</h2>
+              <div class="toolbar-inline">
+                <select id="auditActionFilter" class="select-xs" aria-label="Filter Aksi Audit">
+                  <option value="ALL">Semua Aksi</option>
+                </select>
+                <input id="auditSearch" class="input-compact" type="search" placeholder="Cari host, aksi, atau hash...">
+              </div>
+            </div>
+            <div id="auditTableWrap" class="table-wrap"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- CONFIRMATION MODAL -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-box">
+      <h3 id="confirmTitle">Konfirmasi Tindakan</h3>
+      <p id="confirmMessage" class="muted-sm"></p>
+      <div class="modal-actions">
+        <button id="btnConfirmCancel" class="btn btn-secondary btn-sm" type="button">Batal</button>
+        <button id="btnConfirmOk" class="btn btn-danger btn-sm" type="button">Hapus Permanen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION STACK -->
+  <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

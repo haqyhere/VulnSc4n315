@@ -1,0 +1,39 @@
+# Python bytecode & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local runtime SQLite database & audit data (never commit local scan state)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.sqlite*
+data/exports/
+
+# Local session logs & environment secrets
+PROJECT_LOG.md
+.env
+.env.*
+!.env.example
+
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

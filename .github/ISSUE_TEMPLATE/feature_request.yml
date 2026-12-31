@@ -1,0 +1,31 @@
+name: Feature or Rule Request
+description: Propose a new safe detection rule, exporter, or workbench enhancement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Target Engine / Area
+      options:
+        - "Engine #1 — URL Safe Auditor"
+        - "Engine #2 — Local SAST & SCA"
+        - "Enterprise Web UI / Workbench"
+        - "Reporting & Exports (SARIF / SBOM / HTML / MD)"
+        - "Compliance / Authorization Gate"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal & Standard Reference
+      description: Describe the feature or rule, including OWASP / CWE / ASVS / ISO 27001 references if applicable.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safe-by-Design Alignment
+      options:
+        - label: This proposal stays strictly non-destructive (zero exploitation payloads, zero code execution for SAST).
+          required: true

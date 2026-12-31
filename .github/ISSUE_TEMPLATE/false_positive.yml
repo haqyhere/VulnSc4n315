@@ -1,0 +1,26 @@
+name: False Positive Report
+description: Report a detection rule that flagged a safe target or code pattern
+title: "[False Positive]: "
+labels: ["false-positive"]
+body:
+  - type: input
+    id: rule_id
+    attributes:
+      label: Rule ID
+      placeholder: "e.g., VS315-HDR-001 or VS315-SEC-002"
+    validations:
+      required: true
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Minimal Redacted Sample
+      description: Share a sanitized, minimal header/response or code snippet (never include real secrets or private URLs).
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Why This Should Be Safe
+      description: Explain the expected behavior and why the current rule over-triggers.
+    validations:
+      required: true

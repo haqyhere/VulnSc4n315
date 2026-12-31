@@ -1,0 +1,51 @@
+# VulnSc4nn315 — Default Safety, Compliance & Rate-Limiting Policy
+# Referensi: docs/02-LEGAL-COMPLIANCE-AND-SAFETY.md & docs/04-SRS-REQUIREMENTS.md
+
+server:
+  host: "127.0.0.1"          # Loopback-only enforcement (SEC-01)
+  port: 8315
+  data_dir: "data"
+
+authorization:
+  require_roe_acceptance: true
+  verification_ttl_hours: 24
+  max_verification_ttl_hours: 168
+  allow_internal_lan: false          # Tier 2 RFC1918 requires explicit opt-in
+  allow_signed_offline_auth: false   # Disabled by default; auditor must opt-in explicitly
+
+transport:
+  user_agent: "VulnSc4nn315/1.0 (+local-defensive-auditor; non-intrusive)"
+  allowed_methods:
+    - "GET"
+    - "HEAD"
+    - "OPTIONS"
+  request_timeout_seconds: 10.0
+  hard_max_timeout_seconds: 15.0
+  max_redirects: 5
+  max_response_bytes: 2097152        # 2 MB default streaming cap
+  hard_max_response_bytes: 5242880   # 5 MB hard cap
+  default_rps: 1.5
+  hard_max_rps: 5.0
+  default_concurrency: 2
+  hard_max_concurrency: 4
+  circuit_breaker:
+    max_rate_limit_responses: 2      # Stop on 2x HTTP 429/503
+    max_consecutive_timeouts: 5
+    halt_on_captcha_or_waf: true
+
+profiles:
+  quick:
+    max_pages: 1
+    max_depth: 0
+    enable_safe_active_hygiene: false
+    respect_robots_txt: true
+  standard:
+    max_pages: 20
+    max_depth: 2
+    enable_safe_active_hygiene: true
+    respect_robots_txt: true
+  deep:
+    max_pages: 50
+    max_depth: 3
+    enable_safe_active_hygiene: true
+    respect_robots_txt: true
