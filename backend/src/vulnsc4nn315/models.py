@@ -29,6 +29,7 @@ class ScanStatus(str, Enum):
     QUEUED = "QUEUED"
     RUNNING = "RUNNING"
     COMPLETED = "COMPLETED"
+    PARTIAL = "PARTIAL"
     CANCELLED = "CANCELLED"
     HALTED_SAFELY = "HALTED_SAFELY"
     FAILED = "FAILED"
@@ -160,8 +161,8 @@ class ScanSummary(BaseModel):
     tier: TargetTier
     profile: ScanProfile
     status: ScanStatus
-    posture_score: int = 100
-    posture_grade: str = "A+"
+    posture_score: int | None = None
+    posture_grade: str | None = None
     requests_sent: int = 0
     pages_inspected: int = 0
     started_at: str

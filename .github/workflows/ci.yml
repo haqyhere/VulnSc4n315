@@ -59,3 +59,30 @@ jobs:
         run: |
           ! grep -nE '(\.innerHTML|\.outerHTML|insertAdjacentHTML)' backend/src/vulnsc4nn315/static/app.js
           ! grep -nE 'style=' backend/src/vulnsc4nn315/static/index.html
+
+  docker-smoke:
+    name: Docker Build & Loopback Smoke Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build hardened Docker image
+        run: docker build -t vulnsc4nn315:smoke .
+
+      - name: Run container bound to host 127.0.0.1 and verify health + Host guard
+        run: |
+          docker run -d --name vs315-smoke -p 127.0.0.1:8315:8315 vulnsc4nn315:smoke
+          trap 'docker rm -f vs315-smoke >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8315/api/v1/health | grep -q '"status":"ok"'; then
+              echo "Health endpoint reachable via 127.0.0.1:8315"
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8315/api/v1/health | grep -q '"status":"ok"'
+          # Host header DNS rebinding guard must still reject non-local Host headers
+          code=$(curl -s -o /dev/null -w "%{http_code}" -H "Host: evil.example" http://127.0.0.1:8315/api/v1/health)
+          test "$code" = "403"

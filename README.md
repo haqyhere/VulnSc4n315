@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <strong>Audit any authorized web app &amp; local codebase in seconds — with zero exploit payloads, zero WAF bans, and zero data leaving your machine.</strong>
+  <strong>Audit any authorized web app &amp; local codebase in seconds — with zero exploit payloads, polite rate-limited circuit breakers to minimize WAF disruption, and local-first storage on your machine.</strong>
 </p>
 
 <p align="center">
@@ -37,10 +37,10 @@ Every audit in **VulnSc4nn315** executes through a deterministic **6-stage Colle
 </p>
 
 1. **Input & Mode Routing:** Choose **Owned / Local URL** (Full 9 Domains / 57 Rules), **Bug Bounty / VDP Mode** (Passive-Only Lock), or **Local SAST & SCA** (static local repository audit).
-2. **Compliance & Guard Gate:** Enforces the **3-Tier Authorization Gate** (`Local` / `LAN` / `Public` cryptographic proof), **Anti-SSRF + DNS Pinning** (blocking cloud metadata `169.254.169.254`, `file://`, `gopher://`), and **Workspace Path Jail** (rejecting symlink escapes).
-3. **Non-Destructive Collection:** Uses strictly read-only HTTP (`GET` / `HEAD` / `OPTIONS`) with a token-bucket rate limiter, response byte caps, and automatic circuit breakers on `429` / `503` / CAPTCHA / WAF signals — streaming live telemetry via SSE to `127.0.0.1:8315`.
-4. **Dual-Engine Analysis:** Runs 9 modular URL audit plugins (57 rules) for runtime posture and/or static Python AST, JS/TS/PHP/Go, Secret, IaC, and Lockfile SCA scanners for source code.
-5. **Redaction & Standards Scoring:** Masks sensitive cookies, JWTs, API keys, and DB URIs before persistence; computes deterministic **Posture Scores (`0–100`, Grade `A+–F`)**, **CVSS v3.1 / v4.0**, **OWASP Top 10 / ASVS / WSTG**, **CWE**, **ISO/IEC 27001**, and attaches multi-stack code fixes.
+2. **Compliance & Guard Gate:** Enforces the **3-Tier Authorization Gate** (`Local` / `LAN` / `Public` cryptographic proof), **Anti-SSRF + DNS Pinning** (blocking cloud metadata `169.254.169.254`, NAT64/6to4/Teredo embedded non-global ranges, `192.0.0.0/24`, `198.18.0.0/15`, `file://`, `gopher://`), and **Workspace Path Jail** (rejecting symlink escapes and scanning all files by default unless you explicitly pass `--ignore-file` or `--respect-gitignore`).
+3. **Non-Destructive Collection:** Uses strictly read-only HTTP (`GET` / `HEAD` / `OPTIONS`) with a token-bucket rate limiter, per-request timeouts, response byte caps, and automatic circuit breakers on `429` / `503` / CAPTCHA / WAF signals — streaming live telemetry via SSE to `127.0.0.1:8315`.
+4. **Dual-Engine Analysis:** Runs 9 modular URL audit plugins (57 rules) with incremental partial-result retention and per-module coverage reporting (`COMPLETED` / `PARTIAL` / `FAILED` / `SKIPPED`), and/or static Python AST, JS/TS/PHP/Go, Secret, IaC, and Lockfile SCA scanners backed by a local OSV/CVE cache.
+5. **Redaction & Standards Scoring:** Masks sensitive headers (`Authorization`, `Cookie`, `Set-Cookie` values), known secret/credential patterns (JWTs, private keys, API keys, DB URIs, CLI password flags), and quoted string literals in SAST/IaC code excerpts before persistence; computes deterministic **Posture Scores (`0–100`, Grade `A+–F`, or `N/A` when a target is unreachable)**, **CVSS v3.1 / v4.0**, **OWASP Top 10 / ASVS / WSTG**, **CWE**, **ISO/IEC 27001**, and attaches multi-stack code fixes.
 6. **Immutable Audit Log & Deliverables:** Appends every action to a **SHA-256 hash-chained SQLite ledger** and exports offline **HTML/PDF**, **Markdown**, **JSON**, **OASIS SARIF 2.1.0**, **CycloneDX 1.5 SBOM**, **Scan Diff**, and **Unified Defense-in-Depth Reports**.
 
 ---
@@ -120,20 +120,42 @@ Traditional scanners try to detect severe vulnerabilities by firing destructive 
 git clone https://github.com/haqyhere/VulnSc4n315.git
 cd VulnSc4n315
 python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -r requirements.lock && pip install --no-deps -e .
 ./run.sh
 ```
 
 Open **`http://127.0.0.1:8315`** and click **Quick Self-Audit** in the top bar for an instant demo.
 
-### Option B — Run with Docker (Hardened Non-Root Container)
+### Option B — CLI & CI/CD Mode
+
+```bash
+# Local SAST/SCA scan with CI exit code (exits 2 if HIGH or CRITICAL found)
+vulnsc4nn315 scan-code ./my-project --fail-on high
+
+# Export SARIF 2.1.0 with an explicit user-selected ignore file (.vs315ignore)
+vulnsc4nn315 scan-code ./my-project --ignore-file .vs315ignore --format sarif -o results.sarif.json
+
+# Authorized safe URL audit from CLI
+vulnsc4nn315 scan-url http://127.0.0.1:8080 --profile standard --roe-accept --fail-on high
+
+# Sync or import offline OSV/CVE vulnerability cache into SQLite
+vulnsc4nn315 cve-sync
+vulnsc4nn315 cve-sync --from-file ./osv-bundle.json
+vulnsc4nn315 cve-sync --status
+```
+
+> **Note on `.gitignore` & ignore files:** `scan-code` scans all files in the workspace by default (excluding standard VCS/vendor dirs like `.git` and `node_modules`) so target `.gitignore` rules cannot accidentally or maliciously hide vulnerable code. Use `--ignore-file <path>` (e.g., your own `.vs315ignore`) or `--respect-gitignore` to opt in explicitly.
+
+### Option C — Run with Docker (Hardened Non-Root Container)
 
 ```bash
 docker build -t vulnsc4nn315 .
 docker run --rm -p 127.0.0.1:8315:8315 vulnsc4nn315
 ```
 
-### Run the Automated Security & Compliance Test Suite
+Inside the container, `VULNSC4NN315_CONTAINER_BIND_ALL=1` binds uvicorn to `0.0.0.0:8315` so Docker port forwarding works while the host port remains published exclusively on `127.0.0.1:8315` (and the Host-header DNS-rebinding guard stays active).
+
+### Run the Automated Security, Accuracy, & Compliance Test Suite
 
 ```bash
 PYTHONPATH=backend/src VULNSC4NN315_ROOT=. pytest -v tests/
@@ -163,9 +185,9 @@ PYTHONPATH=backend/src VULNSC4NN315_ROOT=. pytest -v tests/
 | :--- | :--- |
 | **Python AST SAST** | SQL Injection sinks, `mark_safe`, `shell=True` / CMDi, `pickle`/`yaml.load`/`eval`, weak hashes (`md5`/`sha1`), `verify=False`, `DEBUG=True`, JWT `verify_signature=False` |
 | **Multi-Language SAST** | Linear-time static rules for JavaScript / TypeScript, PHP, and Go |
-| **Secret Hygiene** | Private keys, cloud/API tokens, DB URI passwords with entropy validation & mandatory redaction (*zero raw secret storage*) |
+| **Secret Hygiene** | Private keys, cloud/API tokens, DB URI passwords with entropy validation; SAST/IaC code excerpts mask quoted string literals and known credential/CLI password patterns before storage |
 | **IaC Hygiene** | `Dockerfile` & `docker-compose.yml` security hardening |
-| **SCA & CycloneDX 1.5** | Lockfile/manifest parsing (`package.json`, `package-lock.json`, `requirements.txt`, `composer.lock`, `go.mod`) + CVE/KEV matching + **CycloneDX 1.5 SBOM** |
+| **SCA & CycloneDX 1.5** | Lockfile/manifest parsing (`package.json`, `package-lock.json`, `requirements.txt`, `composer.lock`, `go.mod`) + curated baseline & offline **OSV.dev** SQLite cache (`vulnsc4nn315 cve-sync`) + **CycloneDX 1.5 SBOM** |
 
 ---
 

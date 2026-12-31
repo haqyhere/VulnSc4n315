@@ -96,48 +96,114 @@ def extract_dependencies(files: list[SafeSourceFile]) -> list[dict[str, str]]:
     return deps
 
 
-def match_sca_vulnerabilities(deps: list[dict[str, str]]) -> list[dict[str, Any]]:
+def _version_matches_spec(vt: tuple[int, ...], spec: str) -> bool:
+    """Evaluate simple upper-bound specs stored in osv_kev_cache (e.g., '<4.17.21', '<=1.2.5')."""
+    s = spec.strip()
+    if not s:
+        return False
+    if s.startswith("<="):
+        bound = _parse_ver(s[2:])
+        return bound != (0, 0, 0) and vt <= bound
+    if s.startswith("<"):
+        bound = _parse_ver(s[1:])
+        return bound != (0, 0, 0) and vt < bound
+    if s.startswith("=="):
+        bound = _parse_ver(s[2:])
+        return bound != (0, 0, 0) and vt == bound
+    bound = _parse_ver(s)
+    return bound != (0, 0, 0) and vt < bound
+
+
+def match_sca_vulnerabilities(
+    deps: list[dict[str, str]],
+    cached_advisories: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
+    seen_hits: set[tuple[str, str, str, str]] = set()
+
+    def _append_hit(
+        d: dict[str, str],
+        cve_id: str,
+        sev: str,
+        cvss: float,
+        is_kev: bool,
+        fixed_ver: str,
+        summary: str,
+        source: str,
+    ) -> None:
+        eco = d["ecosystem"]
+        hit_key = (eco, d["name"].lower(), d["source_file"], cve_id)
+        if hit_key in seen_hits:
+            return
+        seen_hits.add(hit_key)
+        findings.append(
+            {
+                "rule_id": f"VS315-SCA-{cve_id}",
+                "category": "SCA_DEPENDENCY",
+                "title": f"Dependensi Rentan: {d['name']} {d['version']} ({cve_id}){' [CISA KEV]' if is_kev else ''}",
+                "severity": sev,
+                "confidence": "CONFIRMED",
+                "cvss": {
+                    "version": "3.1",
+                    "score": cvss,
+                    "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+                },
+                "standards": {
+                    "owasp_top_10": ["A06:2021-Vulnerable and Outdated Components"],
+                    "owasp_asvs": ["V14.2.1"],
+                    "cwe": ["CWE-1104"],
+                    "iso_27001_2022": ["A.8.8"],
+                },
+                "file_path": d["source_file"],
+                "line": 1,
+                "column": 1,
+                "code_excerpt": f"{eco}: {d['name']}=={d['version']} -> Upgrade to >= {fixed_ver}",
+                "description": f"{summary} Versi aman yang direkomendasikan: >= {fixed_ver} (sumber: {source}).",
+                "package_name": d["name"],
+                "ecosystem": eco,
+                "installed_version": d["version"],
+                "fixed_version": fixed_ver,
+                "cve_id": cve_id,
+                "is_kev": is_kev,
+                "advisory_source": source,
+                "remediation_id": "REM-SCA-UPGRADE",
+            }
+        )
+
     for d in deps:
         eco = d["ecosystem"]
         name_l = d["name"].lower()
         vt = _parse_ver(d["version"])
         if vt == (0, 0, 0):
             continue
+
+        # 1. Built-in curated baseline advisories
         for adv_eco, adv_pkg, max_excl, cve_id, sev, cvss, is_kev, fixed_ver, summary in _SCA_ADVISORIES:
             if adv_eco == eco and adv_pkg == name_l and vt < max_excl:
-                findings.append(
-                    {
-                        "rule_id": f"VS315-SCA-{cve_id}",
-                        "category": "SCA_DEPENDENCY",
-                        "title": f"Dependensi Rentan: {d['name']} {d['version']} ({cve_id}){' [CISA KEV]' if is_kev else ''}",
-                        "severity": sev,
-                        "confidence": "CONFIRMED",
-                        "cvss": {
-                            "version": "3.1",
-                            "score": cvss,
-                            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
-                        },
-                        "standards": {
-                            "owasp_top_10": ["A06:2021-Vulnerable and Outdated Components"],
-                            "owasp_asvs": ["V14.2.1"],
-                            "cwe": ["CWE-1104"],
-                            "iso_27001_2022": ["A.8.8"],
-                        },
-                        "file_path": d["source_file"],
-                        "line": 1,
-                        "column": 1,
-                        "code_excerpt": f"{eco}: {d['name']}=={d['version']} -> Upgrade to >= {fixed_ver}",
-                        "description": f"{summary} Versi aman yang direkomendasikan: >= {fixed_ver}.",
-                        "package_name": d["name"],
-                        "ecosystem": eco,
-                        "installed_version": d["version"],
-                        "fixed_version": fixed_ver,
-                        "cve_id": cve_id,
-                        "is_kev": is_kev,
-                        "remediation_id": "REM-SCA-UPGRADE",
-                    }
+                _append_hit(d, cve_id, sev, cvss, is_kev, fixed_ver, summary, "curated-offline")
+
+        # 2. Local SQLite OSV/KEV offline cache (synced via `vulnsc4nn315 cve-sync`)
+        for cad in cached_advisories or []:
+            if str(cad.get("ecosystem", "")).lower() != eco:
+                continue
+            if str(cad.get("package_name", "")).lower() != name_l:
+                continue
+            spec = str(cad.get("affected_spec") or "")
+            fixed_ver = str(cad.get("fixed_version") or "").strip()
+            if not spec and fixed_ver:
+                spec = f"<{fixed_ver}"
+            if _version_matches_spec(vt, spec):
+                _append_hit(
+                    d,
+                    str(cad["cve_id"]),
+                    str(cad.get("severity", "MEDIUM")).upper(),
+                    float(cad.get("cvss_score", 5.8)),
+                    bool(cad.get("is_kev")),
+                    fixed_ver or "latest",
+                    str(cad.get("summary") or f"OSV advisory {cad['cve_id']}"),
+                    str(cad.get("source") or "OSV-cache"),
                 )
+
     return findings
 
 

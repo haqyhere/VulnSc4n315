@@ -44,14 +44,29 @@ class WalkSummary:
     skipped_symlinks: list[str] = field(default_factory=list)
     skipped_large_files: int = 0
     skipped_binary_files: int = 0
+    skipped_ignored_files: int = 0
+    skipped_ignored_dirs: int = 0
+    skipped_default_ignored_dirs: int = 0
+    skipped_max_files: int = 0
+    respect_gitignore: bool = False
+    ignore_file_used: str | None = None
+
+    @property
+    def skipped_files_total(self) -> int:
+        return (
+            len(self.skipped_symlinks)
+            + self.skipped_large_files
+            + self.skipped_binary_files
+            + self.skipped_ignored_files
+            + self.skipped_max_files
+        )
 
 
-def _load_gitignore_patterns(root: Path) -> list[str]:
-    gi = root / ".gitignore"
+def _load_ignore_patterns(path: Path) -> list[str]:
     patterns: list[str] = []
-    if gi.exists() and gi.is_file():
+    if path.exists() and path.is_file():
         try:
-            for ln in gi.read_text(encoding="utf-8", errors="ignore").splitlines():
+            for ln in path.read_text(encoding="utf-8", errors="ignore").splitlines():
                 s = ln.strip()
                 if s and not s.startswith("#") and not s.startswith("!"):
                     patterns.append(s.rstrip("/"))
@@ -60,15 +75,25 @@ def _load_gitignore_patterns(root: Path) -> list[str]:
     return patterns
 
 
-def _matches_gitignore(rel_path: str, name: str, patterns: list[str]) -> bool:
+def _matches_ignore(rel_path: str, name: str, patterns: list[str]) -> bool:
     for pat in patterns:
         if fnmatch.fnmatch(name, pat) or fnmatch.fnmatch(rel_path, pat):
             return True
     return False
 
 
-def walk_workspace_safely(workspace_path: str, max_files: int = MAX_FILES_PER_SCAN) -> WalkSummary:
-    """Walk a local workspace enforcing realpath jail, symlink rejection, and size/binary guards."""
+def walk_workspace_safely(
+    workspace_path: str,
+    max_files: int = MAX_FILES_PER_SCAN,
+    respect_gitignore: bool = False,
+    ignore_file: str | None = None,
+) -> WalkSummary:
+    """Walk a local workspace enforcing realpath jail, symlink rejection, and size/binary guards.
+
+    By default scans all files (does NOT honor target repo .gitignore, preventing malicious
+    or accidental .gitignore rules from hiding vulnerable files). Pass respect_gitignore=True
+    or an explicit user-selected ignore_file (e.g. .vs315ignore) to opt in to filtering.
+    """
     raw = workspace_path.strip()
     if not raw:
         raise WorkspaceJailError("Path direktori proyek tidak boleh kosong.")
@@ -81,8 +106,26 @@ def walk_workspace_safely(workspace_path: str, max_files: int = MAX_FILES_PER_SC
     if root == Path("/") or len(root.parts) <= 2 and str(root) in {"/etc", "/proc", "/sys", "/dev", "/var", "/usr"}:
         raise WorkspaceJailError(f"Pemindaian direktori sistem '{root}' ditolak demi keselamatan.")
 
-    summary = WalkSummary(root=root)
-    gi_patterns = _load_gitignore_patterns(root)
+    ignore_patterns: list[str] = []
+    ignore_file_used: str | None = None
+    if respect_gitignore:
+        ignore_patterns.extend(_load_ignore_patterns(root / ".gitignore"))
+    if ignore_file:
+        ig_path = Path(ignore_file).expanduser()
+        if not ig_path.is_absolute():
+            ig_path = (root / ig_path).resolve()
+        else:
+            ig_path = ig_path.resolve()
+        if not ig_path.exists() or not ig_path.is_file():
+            raise WorkspaceJailError(f"Berkas abaikan tidak ditemukan: {ignore_file}")
+        ignore_patterns.extend(_load_ignore_patterns(ig_path))
+        ignore_file_used = str(ig_path)
+
+    summary = WalkSummary(
+        root=root,
+        respect_gitignore=respect_gitignore,
+        ignore_file_used=ignore_file_used,
+    )
     root_str = str(root)
 
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
@@ -91,6 +134,7 @@ def walk_workspace_safely(workspace_path: str, max_files: int = MAX_FILES_PER_SC
         kept_dirs: list[str] = []
         for d in sorted(dirnames):
             if d in DEFAULT_IGNORED_DIRS:
+                summary.skipped_default_ignored_dirs += 1
                 continue
             full_d = cur_dir / d
             if full_d.is_symlink():
@@ -102,15 +146,17 @@ def walk_workspace_safely(workspace_path: str, max_files: int = MAX_FILES_PER_SC
                 if not (real_d == root_str or real_d.startswith(root_str + os.sep)):
                     summary.skipped_symlinks.append(str(full_d.relative_to(root)))
                     continue
-            rel_d = str(full_d.relative_to(root))
-            if _matches_gitignore(rel_d, d, gi_patterns):
+            rel_d = str(full_d.relative_to(root)).replace("\\", "/")
+            if ignore_patterns and _matches_ignore(rel_d, d, ignore_patterns):
+                summary.skipped_ignored_dirs += 1
                 continue
             kept_dirs.append(d)
         dirnames[:] = kept_dirs
 
         for fname in sorted(filenames):
             if len(summary.files) >= max_files:
-                return summary
+                summary.skipped_max_files += 1
+                continue
             fpath = cur_dir / fname
             rel_path = str(fpath.relative_to(root)).replace("\\", "/")
 
@@ -131,7 +177,8 @@ def walk_workspace_safely(workspace_path: str, max_files: int = MAX_FILES_PER_SC
                 summary.skipped_symlinks.append(rel_path)
                 continue
 
-            if _matches_gitignore(rel_path, fname, gi_patterns):
+            if ignore_patterns and _matches_ignore(rel_path, fname, ignore_patterns):
+                summary.skipped_ignored_files += 1
                 continue
 
             try:

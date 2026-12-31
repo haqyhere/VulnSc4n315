@@ -91,11 +91,14 @@ def _inspect_tls_sync(host: str, pinned_ip: str, port: int, timeout: float) -> d
 
 
 async def run_tls_crypto_audit(
-    artifacts: CollectedArtifacts, transport: SafeHTTPTransport
+    artifacts: CollectedArtifacts,
+    transport: SafeHTTPTransport,
+    sink: list[RawFinding] | None = None,
 ) -> tuple[list[RawFinding], dict]:
-    findings: list[RawFinding] = []
+    findings: list[RawFinding] = sink if sink is not None else []
     target = artifacts.target
     tls_meta: dict = {}
+    probe_timeout = min(transport.policy.request_timeout_seconds, 5.0)
 
     # VS315-TLS-001: Cleartext HTTP Only
     if target.scheme == "http":
@@ -144,6 +147,7 @@ async def run_tls_crypto_audit(
                 f"http://{target.host}/",
                 follow_redirects=False,
                 allow_cross_host_redirect=False,
+                timeout=probe_timeout,
             )
             loc = http_resp.headers.get("location", "")
             if not (http_resp.status_code in {301, 302, 307, 308} and loc.lower().startswith("https://")):
@@ -178,7 +182,7 @@ async def run_tls_crypto_audit(
 
     # Perform TLS Handshake Inspection in threadpool
     tls_meta = await asyncio.to_thread(
-        _inspect_tls_sync, target.host, target.pinned_ip, target.port, transport.policy.request_timeout_seconds
+        _inspect_tls_sync, target.host, target.pinned_ip, target.port, probe_timeout
     )
 
     if tls_meta.get("connected"):

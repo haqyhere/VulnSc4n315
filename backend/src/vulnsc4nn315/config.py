@@ -88,9 +88,17 @@ def load_policy(policy_path: Path | None = None) -> PolicyConfig:
     cb = trn.get("circuit_breaker", {})
     profs_raw = raw.get("profiles", {})
 
-    # SEC-01: Enforce loopback-only binding unless explicitly overridden by env for container testing
+    # SEC-01: Enforce loopback-only binding on host machines; allow 0.0.0.0 only via explicit container env
+    # (host port publishing in Docker must still bind to 127.0.0.1:8315:8315)
+    container_bind_all = os.environ.get("VULNSC4NN315_CONTAINER_BIND_ALL", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
     host = str(srv.get("host", "127.0.0.1"))
-    if host not in {"127.0.0.1", "localhost", "::1"}:
+    if container_bind_all:
+        host = "0.0.0.0"
+    elif host not in {"127.0.0.1", "localhost", "::1"}:
         host = "127.0.0.1"
 
     port = int(os.environ.get("VULNSC4NN315_PORT", srv.get("port", 8315)))

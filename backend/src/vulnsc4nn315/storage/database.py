@@ -80,8 +80,8 @@ class LocalDatabase:
                     target_id TEXT NOT NULL,
                     profile TEXT NOT NULL,
                     status TEXT NOT NULL,
-                    posture_score INTEGER NOT NULL DEFAULT 100,
-                    posture_grade TEXT NOT NULL DEFAULT 'A+',
+                    posture_score INTEGER,
+                    posture_grade TEXT,
                     requests_sent INTEGER NOT NULL DEFAULT 0,
                     pages_inspected INTEGER NOT NULL DEFAULT 0,
                     started_at TEXT NOT NULL,
@@ -402,8 +402,8 @@ class LocalDatabase:
         self,
         scan_id: str,
         status: ScanStatus,
-        posture_score: int,
-        posture_grade: str,
+        posture_score: int | None,
+        posture_grade: str | None,
         requests_sent: int,
         pages_inspected: int,
         summary: dict[str, Any],
@@ -628,3 +628,77 @@ class LocalDatabase:
         with self._lock, self._connect() as conn:
             cur = conn.execute("DELETE FROM code_scans WHERE id = ?", (code_scan_id,))
             return cur.rowcount > 0
+
+    # ---------- Offline OSV / CVE Advisory Cache ----------
+
+    def upsert_osv_advisories(self, records: list[dict[str, Any]]) -> int:
+        """Insert or update normalized OSV/CVE advisories in the local offline SQLite cache."""
+        if not records:
+            return 0
+        now = utc_now_iso()
+        count = 0
+        with self._lock, self._connect() as conn:
+            for rec in records:
+                adv_id = str(rec.get("id") or f"{rec['ecosystem']}:{rec['package_name'].lower()}:{rec['cve_id']}")
+                conn.execute(
+                    """
+                    INSERT INTO osv_kev_cache (
+                        id, source, package_name, ecosystem, affected_spec,
+                        cve_id, severity, cvss_score, is_kev, summary, fixed_version, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        source=excluded.source,
+                        affected_spec=excluded.affected_spec,
+                        severity=excluded.severity,
+                        cvss_score=excluded.cvss_score,
+                        is_kev=excluded.is_kev,
+                        summary=excluded.summary,
+                        fixed_version=excluded.fixed_version,
+                        updated_at=excluded.updated_at
+                    """,
+                    (
+                        adv_id,
+                        str(rec.get("source", "OSV")),
+                        str(rec["package_name"]).lower(),
+                        str(rec["ecosystem"]).lower(),
+                        str(rec.get("affected_spec", "")),
+                        str(rec["cve_id"]),
+                        str(rec.get("severity", "MEDIUM")).upper(),
+                        float(rec.get("cvss_score", 5.0)),
+                        1 if rec.get("is_kev") else 0,
+                        str(rec.get("summary", ""))[:500],
+                        rec.get("fixed_version"),
+                        str(rec.get("updated_at") or now),
+                    ),
+                )
+                count += 1
+        return count
+
+    def list_osv_advisories(
+        self, ecosystem: str | None = None, package_name: str | None = None
+    ) -> list[dict[str, Any]]:
+        with self._lock, self._connect() as conn:
+            clauses: list[str] = []
+            params: list[Any] = []
+            if ecosystem:
+                clauses.append("ecosystem = ?")
+                params.append(ecosystem.lower())
+            if package_name:
+                clauses.append("package_name = ?")
+                params.append(package_name.lower())
+            where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+            rows = conn.execute(
+                f"SELECT * FROM osv_kev_cache {where} ORDER BY cvss_score DESC, cve_id ASC",
+                tuple(params),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def get_osv_cache_stats(self) -> dict[str, Any]:
+        with self._lock, self._connect() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) AS total, MAX(updated_at) AS last_updated FROM osv_kev_cache"
+            ).fetchone()
+            return {
+                "total_advisories": int(row["total"]) if row else 0,
+                "last_updated": row["last_updated"] if row else None,
+            }

@@ -60,9 +60,11 @@ async def run_safe_active_hygiene_audit(
     tls_meta: dict,
     detected_tech: dict[str, str],
     enabled: bool = True,
+    sink: list[RawFinding] | None = None,
 ) -> list[RawFinding]:
-    findings: list[RawFinding] = []
+    findings: list[RawFinding] = sink if sink is not None else []
     origin = artifacts.target.canonical_origin
+    probe_timeout = min(transport.policy.request_timeout_seconds, 4.0)
 
     # Passive Hygiene checks (always safe even in Quick mode)
     # VS315-HYG-011: Cache-Control: public with Set-Cookie
@@ -181,7 +183,7 @@ async def run_safe_active_hygiene_audit(
     baseline_ct = ""
     nonexistent_url = f"{origin}/vs315-nonexistent-{uuid.uuid4().hex[:10]}"
     try:
-        base_resp = await transport.request("GET", nonexistent_url, follow_redirects=False, max_bytes=65536)
+        base_resp = await transport.request("GET", nonexistent_url, follow_redirects=False, max_bytes=65536, timeout=probe_timeout)
         baseline_status = base_resp.status_code
         baseline_len = len(base_resp.body)
         baseline_ct = base_resp.content_type.split(";")[0].strip().lower()
@@ -218,7 +220,7 @@ async def run_safe_active_hygiene_audit(
 
     # Step 2: VS315-HYG-001 (/.git/HEAD) — Zero Secret Extraction, max 512 bytes
     try:
-        r = await transport.request("GET", f"{origin}/.git/HEAD", follow_redirects=False, max_bytes=512)
+        r = await transport.request("GET", f"{origin}/.git/HEAD", follow_redirects=False, max_bytes=512, timeout=probe_timeout)
         if not _is_soft_404(r, baseline_status, baseline_len, baseline_ct) and r.text.strip().startswith("ref: refs/"):
             findings.append(
                 RawFinding(
@@ -253,7 +255,7 @@ async def run_safe_active_hygiene_audit(
 
     # Step 3: VS315-HYG-002 (/.env) — ZERO SECRET EXTRACTION (inspect pattern in memory, discard body!)
     try:
-        r = await transport.request("GET", f"{origin}/.env", follow_redirects=False, max_bytes=2048)
+        r = await transport.request("GET", f"{origin}/.env", follow_redirects=False, max_bytes=2048, timeout=probe_timeout)
         if (
             not _is_soft_404(r, baseline_status, baseline_len, baseline_ct)
             and "html" not in r.content_type.lower()
@@ -292,7 +294,7 @@ async def run_safe_active_hygiene_audit(
 
     # Step 4: VS315-HYG-003 (/.DS_Store)
     try:
-        r = await transport.request("GET", f"{origin}/.DS_Store", follow_redirects=False, max_bytes=256)
+        r = await transport.request("GET", f"{origin}/.DS_Store", follow_redirects=False, max_bytes=256, timeout=probe_timeout)
         if not _is_soft_404(r, baseline_status, baseline_len, baseline_ct) and b"Bud1" in r.body[:32]:
             findings.append(
                 RawFinding(
@@ -322,7 +324,7 @@ async def run_safe_active_hygiene_audit(
         ("/actuator/env", "propertySources"),
     ):
         try:
-            r = await transport.request("GET", f"{origin}{diag_path}", follow_redirects=False, max_bytes=8192)
+            r = await transport.request("GET", f"{origin}{diag_path}", follow_redirects=False, max_bytes=8192, timeout=probe_timeout)
             if not _is_soft_404(r, baseline_status, baseline_len, baseline_ct) and marker in r.text:
                 findings.append(
                     RawFinding(
@@ -353,7 +355,7 @@ async def run_safe_active_hygiene_audit(
     # Step 6: VS315-HYG-005 (Public OpenAPI / Swagger docs — fixed 2 paths)
     for doc_path in ("/openapi.json", "/swagger.json"):
         try:
-            r = await transport.request("GET", f"{origin}{doc_path}", follow_redirects=False, max_bytes=16384)
+            r = await transport.request("GET", f"{origin}{doc_path}", follow_redirects=False, max_bytes=16384, timeout=probe_timeout)
             if (
                 not _is_soft_404(r, baseline_status, baseline_len, baseline_ct)
                 and ('"openapi"' in r.text or '"swagger"' in r.text)
@@ -386,7 +388,7 @@ async def run_safe_active_hygiene_audit(
 
     # Step 7: VS315-HYG-007 (HTTP OPTIONS Allow risky methods check)
     try:
-        opt_resp = await transport.request("OPTIONS", f"{origin}/", follow_redirects=False, max_bytes=4096)
+        opt_resp = await transport.request("OPTIONS", f"{origin}/", follow_redirects=False, max_bytes=4096, timeout=probe_timeout)
         allow_hdr = opt_resp.headers.get("allow", "") or opt_resp.headers.get("access-control-allow-methods", "")
         methods = {m.strip().upper() for m in allow_hdr.split(",") if m.strip()}
         risky = sorted(methods.intersection(_RISKY_HTTP_METHODS))
@@ -424,6 +426,7 @@ async def run_safe_active_hygiene_audit(
             extra_headers={"X-Forwarded-Host": "host-check.invalid"},
             follow_redirects=False,
             max_bytes=4096,
+            timeout=probe_timeout,
         )
         loc = fh_resp.headers.get("location", "")
         if "host-check.invalid" in loc.lower():
@@ -455,7 +458,7 @@ async def run_safe_active_hygiene_audit(
     # Step 9: VS315-HYG-015 (Tech-aware config backup check — strictly contextual, zero secret extraction)
     if "wordpress" in detected_tech:
         try:
-            r = await transport.request("GET", f"{origin}/wp-config.php.bak", follow_redirects=False, max_bytes=1024)
+            r = await transport.request("GET", f"{origin}/wp-config.php.bak", follow_redirects=False, max_bytes=1024, timeout=probe_timeout)
             if not _is_soft_404(r, baseline_status, baseline_len, baseline_ct) and "DB_NAME" in r.text:
                 findings.append(
                     RawFinding(

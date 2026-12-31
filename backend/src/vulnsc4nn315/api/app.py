@@ -7,6 +7,7 @@ import json
 import secrets
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
@@ -39,13 +40,36 @@ from vulnsc4nn315.storage.database import LocalDatabase
 class CodeScanRequest(BaseModel):
     workspace_path: str = Field(..., min_length=1, max_length=1024)
     operator_label: str = Field(default="local-operator", max_length=120)
+    respect_gitignore: bool = False
+    ignore_file: str | None = Field(default=None, max_length=1024)
+
+
+class VdpCheckRequest(BaseModel):
+    url: str = Field(..., min_length=3, max_length=2048)
 from vulnsc4nn315.transport.safe_http import (
     SSRFBlockedError,
     SafetyViolationError,
-    resolve_and_pin_target,
+    resolve_and_pin_target_async,
 )
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+
+_ALLOWED_LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "testserver"}
+
+
+def _parse_host_header(raw_host: str) -> str | None:
+    """Safely extract hostname from RFC 9110 Host header (including IPv6 literals like [::1]:8315)."""
+    cleaned = raw_host.strip()
+    if not cleaned:
+        return ""
+    try:
+        parsed = urlsplit(f"//{cleaned}")
+        if parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
+            return None
+        _ = parsed.port  # Validates numeric port if present
+        return (parsed.hostname or "").lower()
+    except ValueError:
+        return None
 
 
 def create_app(policy: PolicyConfig | None = None) -> FastAPI:
@@ -70,12 +94,13 @@ def create_app(policy: PolicyConfig | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def local_security_middleware(request: Request, call_next):
-        # 1. Anti-DNS-Rebinding Host Header Guard (STRIDE Spoofing protection)
-        host_hdr = (request.headers.get("host") or "").split(":")[0].lower()
-        if host_hdr and host_hdr not in {"127.0.0.1", "localhost", "[::1]", "testserver"}:
+        # 1. Anti-DNS-Rebinding Host Header Guard (STRIDE Spoofing protection, IPv6-safe via urlsplit)
+        raw_host = request.headers.get("host") or ""
+        host_hdr = _parse_host_header(raw_host)
+        if host_hdr is None or (host_hdr and host_hdr not in _ALLOWED_LOCAL_HOSTS):
             return JSONResponse(
                 status_code=403,
-                content={"detail": f"Host header '{host_hdr}' ditolak. VulnSc4nn315 hanya melayani akses lokal (127.0.0.1)."},
+                content={"detail": f"Host header '{raw_host}' ditolak. VulnSc4nn315 hanya melayani akses lokal (127.0.0.1 / [::1])."},
             )
 
         # 2. Anti-CSRF Guard on all mutative API endpoints
@@ -121,7 +146,7 @@ def create_app(policy: PolicyConfig | None = None) -> FastAPI:
 
     @app.get("/api/v1/health")
     async def health_check() -> dict[str, Any]:
-        chain = db.verify_audit_chain()
+        chain = await asyncio.to_thread(db.verify_audit_chain)
         return {
             "status": "ok",
             "app": "VulnSc4nn315",
@@ -133,15 +158,25 @@ def create_app(policy: PolicyConfig | None = None) -> FastAPI:
             "safe_mode": "NON_INTRUSIVE_READ_ONLY",
         }
 
-    @app.get("/api/v1/targets/vdp-check")
-    async def check_target_security_txt(url: str = Query(..., min_length=3)) -> dict[str, Any]:
+    @app.post("/api/v1/targets/vdp-check")
+    async def check_target_security_txt(req: VdpCheckRequest) -> dict[str, Any]:
         """Passively fetch /.well-known/security.txt (RFC 9116) to help researchers discover official VDP/Bug Bounty policy."""
+        from vulnsc4nn315.models import TargetTier
         from vulnsc4nn315.transport.safe_http import SafeHTTPTransport
 
         try:
-            t = resolve_and_pin_target(url)
+            t = await resolve_and_pin_target_async(req.url)
         except (SSRFBlockedError, SafetyViolationError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        if t.tier == TargetTier.TIER2_PRIVATE_LAN and not cfg.allow_internal_lan:
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "Pemeriksaan security.txt untuk target jaringan internal LAN (RFC1918) ditolak. "
+                    "Aktifkan 'allow_internal_lan: true' di config/policy.yaml terlebih dahulu."
+                ),
+            )
 
         transport = SafeHTTPTransport(cfg, allowed_host=t.host, allowed_tier=t.tier, rps=2.0, verify_tls=(t.tier.value != "TIER1_LOCAL"))
         for path in ("/.well-known/security.txt", "/security.txt"):
@@ -177,11 +212,11 @@ def create_app(policy: PolicyConfig | None = None) -> FastAPI:
     @app.get("/api/v1/targets/classify")
     async def classify_target_url(url: str = Query(..., min_length=3)) -> dict[str, Any]:
         try:
-            t = resolve_and_pin_target(url)
-            target_row = db.upsert_target(t.canonical_origin, t.host, t.tier)
+            t = await resolve_and_pin_target_async(url)
+            target_row = await asyncio.to_thread(db.upsert_target, t.canonical_origin, t.host, t.tier)
             from vulnsc4nn315.models import utc_now_iso
 
-            active_v = db.get_active_verification(target_row["id"], utc_now_iso())
+            active_v = await asyncio.to_thread(db.get_active_verification, target_row["id"], utc_now_iso())
             return {
                 "canonical_url": t.canonical_url,
                 "canonical_origin": t.canonical_origin,
@@ -197,18 +232,23 @@ def create_app(policy: PolicyConfig | None = None) -> FastAPI:
     @app.post("/api/v1/targets/verify/init")
     async def init_verification(req: VerifyInitRequest) -> dict[str, Any]:
         try:
-            challenge = gate.init_verification_challenge(req.url)
+            challenge = await asyncio.to_thread(gate.init_verification_challenge, req.url)
             return challenge.model_dump()
+        except AuthorizationRequiredError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except (SSRFBlockedError, SafetyViolationError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/v1/targets/verify/check")
     async def check_verification(req: VerifyCheckRequest) -> dict[str, Any]:
-        return await gate.check_verification(req.verification_id, req.method)
+        try:
+            return await gate.check_verification(req.verification_id, req.method)
+        except AuthorizationRequiredError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
 
     @app.get("/api/v1/targets")
     async def list_targets() -> dict[str, Any]:
-        return {"targets": db.list_targets()}
+        return {"targets": await asyncio.to_thread(db.list_targets)}
 
     @app.post("/api/v1/scans", status_code=202)
     async def start_scan(req: ScanRequest) -> dict[str, Any]:
@@ -236,7 +276,7 @@ def create_app(policy: PolicyConfig | None = None) -> FastAPI:
 
         async def event_gen():
             if not handle:
-                detail = db.get_scan_detail(scan_id)
+                detail = await asyncio.to_thread(db.get_scan_detail, scan_id)
                 if detail:
                     payload = json.dumps(
                         {
@@ -279,29 +319,29 @@ def create_app(policy: PolicyConfig | None = None) -> FastAPI:
 
     @app.get("/api/v1/scans")
     async def list_scans(limit: int = Query(50, ge=1, le=200)) -> dict[str, Any]:
-        return {"scans": db.list_scans(limit=limit)}
+        return {"scans": await asyncio.to_thread(db.list_scans, limit=limit)}
 
     @app.get("/api/v1/scans/diff")
     async def diff_scans(base: str = Query(...), compare: str = Query(...)) -> dict[str, Any]:
-        s1 = db.get_scan_detail(base)
-        s2 = db.get_scan_detail(compare)
+        s1 = await asyncio.to_thread(db.get_scan_detail, base)
+        s2 = await asyncio.to_thread(db.get_scan_detail, compare)
         if not s1 or not s2:
             raise HTTPException(status_code=404, detail="Salah satu Scan ID tidak ditemukan.")
         return compute_scan_diff(s1, s2)
 
     @app.get("/api/v1/scans/{scan_id}")
     async def get_scan(scan_id: str) -> dict[str, Any]:
-        detail = db.get_scan_detail(scan_id)
+        detail = await asyncio.to_thread(db.get_scan_detail, scan_id)
         if not detail:
             raise HTTPException(status_code=404, detail="Scan ID tidak ditemukan.")
         return detail
 
     @app.delete("/api/v1/scans/{scan_id}")
     async def delete_scan(scan_id: str) -> dict[str, Any]:
-        ok = db.delete_scan(scan_id)
+        ok = await asyncio.to_thread(db.delete_scan, scan_id)
         if not ok:
             raise HTTPException(status_code=404, detail="Scan ID tidak ditemukan.")
-        db.append_audit_log(action="SCAN_PURGED", target_host="local", details={"scan_id": scan_id})
+        await asyncio.to_thread(db.append_audit_log, action="SCAN_PURGED", target_host="local", details={"scan_id": scan_id})
         return {"deleted": True, "scan_id": scan_id}
 
     @app.get("/api/v1/scans/{scan_id}/export")
@@ -309,12 +349,13 @@ def create_app(policy: PolicyConfig | None = None) -> FastAPI:
         scan_id: str,
         format: str = Query("html", pattern="^(html|md|json|sarif)$"),
     ):
-        detail = db.get_scan_detail(scan_id)
+        detail = await asyncio.to_thread(db.get_scan_detail, scan_id)
         if not detail:
             raise HTTPException(status_code=404, detail="Scan ID tidak ditemukan.")
 
         safe_host = "".join(c if c.isalnum() or c in ".-_" else "_" for c in detail["host"])
-        db.append_audit_log(
+        await asyncio.to_thread(
+            db.append_audit_log,
             action="REPORT_EXPORTED",
             target_host=detail["host"],
             details={"scan_id": scan_id, "format": format},
@@ -354,21 +395,30 @@ def create_app(policy: PolicyConfig | None = None) -> FastAPI:
     @app.get("/api/v1/audit-logs")
     async def get_audit_logs(limit: int = Query(100, ge=1, le=500)) -> dict[str, Any]:
         return {
-            "integrity": db.verify_audit_chain(),
-            "logs": db.list_audit_logs(limit=limit),
+            "integrity": await asyncio.to_thread(db.verify_audit_chain),
+            "logs": await asyncio.to_thread(db.list_audit_logs, limit=limit),
         }
 
     # ---------- Engine #2: Local SAST & SCA Endpoints (v1.1) ----------
 
     @app.post("/api/v1/code-scans", status_code=201)
     async def create_code_scan(req: CodeScanRequest) -> dict[str, Any]:
+        cached_adv = await asyncio.to_thread(db.list_osv_advisories)
         try:
-            result = await asyncio.to_thread(run_local_code_audit, req.workspace_path, orchestrator.kb)
+            result = await asyncio.to_thread(
+                run_local_code_audit,
+                req.workspace_path,
+                orchestrator.kb,
+                respect_gitignore=req.respect_gitignore,
+                ignore_file=req.ignore_file,
+                cached_advisories=cached_adv,
+            )
         except WorkspaceJailError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        cs_id = db.save_code_scan(result)
-        db.append_audit_log(
+        cs_id = await asyncio.to_thread(db.save_code_scan, result)
+        await asyncio.to_thread(
+            db.append_audit_log,
             action="CODE_SCAN_COMPLETED",
             target_host=result["project_name"],
             actor_label=req.operator_label,
@@ -376,29 +426,30 @@ def create_app(policy: PolicyConfig | None = None) -> FastAPI:
                 "code_scan_id": cs_id,
                 "workspace_path": result["workspace_path"],
                 "files_scanned": result["files_scanned"],
+                "skipped_files_total": result.get("skipped_files_total", 0),
                 "posture_score": result["posture_score"],
                 "posture_grade": result["posture_grade"],
             },
         )
-        return db.get_code_scan_detail(cs_id) or {}
+        return (await asyncio.to_thread(db.get_code_scan_detail, cs_id)) or {}
 
     @app.get("/api/v1/code-scans")
     async def list_code_scans(limit: int = Query(50, ge=1, le=200)) -> dict[str, Any]:
-        return {"code_scans": db.list_code_scans(limit=limit)}
+        return {"code_scans": await asyncio.to_thread(db.list_code_scans, limit=limit)}
 
     @app.get("/api/v1/code-scans/{code_scan_id}")
     async def get_code_scan(code_scan_id: str) -> dict[str, Any]:
-        detail = db.get_code_scan_detail(code_scan_id)
+        detail = await asyncio.to_thread(db.get_code_scan_detail, code_scan_id)
         if not detail:
             raise HTTPException(status_code=404, detail="Code Scan ID tidak ditemukan.")
         return detail
 
     @app.delete("/api/v1/code-scans/{code_scan_id}")
     async def delete_code_scan(code_scan_id: str) -> dict[str, Any]:
-        ok = db.delete_code_scan(code_scan_id)
+        ok = await asyncio.to_thread(db.delete_code_scan, code_scan_id)
         if not ok:
             raise HTTPException(status_code=404, detail="Code Scan ID tidak ditemukan.")
-        db.append_audit_log(action="CODE_SCAN_PURGED", target_host="local", details={"code_scan_id": code_scan_id})
+        await asyncio.to_thread(db.append_audit_log, action="CODE_SCAN_PURGED", target_host="local", details={"code_scan_id": code_scan_id})
         return {"deleted": True, "code_scan_id": code_scan_id}
 
     @app.get("/api/v1/code-scans/{code_scan_id}/export")
@@ -406,7 +457,7 @@ def create_app(policy: PolicyConfig | None = None) -> FastAPI:
         code_scan_id: str,
         format: str = Query("sarif", pattern="^(json|md|sarif|sbom)$"),
     ):
-        detail = db.get_code_scan_detail(code_scan_id)
+        detail = await asyncio.to_thread(db.get_code_scan_detail, code_scan_id)
         if not detail:
             raise HTTPException(status_code=404, detail="Code Scan ID tidak ditemukan.")
         safe_proj = "".join(c if c.isalnum() or c in ".-_" else "_" for c in detail["project_name"])
@@ -440,8 +491,8 @@ def create_app(policy: PolicyConfig | None = None) -> FastAPI:
         code_scan: str = Query(...),
         format: str = Query("json", pattern="^(json|sarif)$"),
     ):
-        u_detail = db.get_scan_detail(url_scan)
-        c_detail = db.get_code_scan_detail(code_scan)
+        u_detail = await asyncio.to_thread(db.get_scan_detail, url_scan)
+        c_detail = await asyncio.to_thread(db.get_code_scan_detail, code_scan)
         if not u_detail or not c_detail:
             raise HTTPException(status_code=404, detail="URL Scan ID atau Code Scan ID tidak ditemukan.")
         if format == "sarif":

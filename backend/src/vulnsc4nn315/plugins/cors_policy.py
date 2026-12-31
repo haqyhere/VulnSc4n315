@@ -19,10 +19,13 @@ _PROBE_ORIGIN = "https://cors-check.invalid"
 
 
 async def run_cors_audit(
-    artifacts: CollectedArtifacts, transport: SafeHTTPTransport
+    artifacts: CollectedArtifacts,
+    transport: SafeHTTPTransport,
+    sink: list[RawFinding] | None = None,
 ) -> list[RawFinding]:
-    findings: list[RawFinding] = []
+    findings: list[RawFinding] = sink if sink is not None else []
     url = artifacts.target.canonical_url
+    probe_timeout = min(transport.policy.request_timeout_seconds, 5.0)
 
     # 1. Safe read-only check with arbitrary RFC 2606 non-routable Origin
     try:
@@ -32,6 +35,7 @@ async def run_cors_audit(
             extra_headers={"Origin": _PROBE_ORIGIN},
             follow_redirects=True,
             max_bytes=65536,
+            timeout=probe_timeout,
         )
         acao = resp.headers.get("access-control-allow-origin", "").strip()
         acac = resp.headers.get("access-control-allow-credentials", "").strip().lower()
@@ -143,6 +147,7 @@ async def run_cors_audit(
             extra_headers={"Origin": "null"},
             follow_redirects=True,
             max_bytes=65536,
+            timeout=probe_timeout,
         )
         acao_n = resp_null.headers.get("access-control-allow-origin", "").strip().lower()
         acac_n = resp_null.headers.get("access-control-allow-credentials", "").strip().lower()

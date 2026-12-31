@@ -15,8 +15,16 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("GITHUB_PAT", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b")),
     ("STRIPE_LIVE_KEY", re.compile(r"\bsk_live_[0-9a-zA-Z]{16,}\b")),
     ("DB_URI_CRED", re.compile(r"(?i)\b((?:postgres|postgresql|mysql|mongodb(?:\+srv)?|redis|amqp)://[^:\s/@]+:)([^@\s/]+)(@)")),
-    ("GENERIC_API_KV", re.compile(r"(?i)((?:api[_-]?key|secret[_-]?key|access[_-]?token|password|passwd|db_pass)\s*[:=]\s*['\"]?)([^\s'\",;]{6,})")),
+    ("GENERIC_API_KV", re.compile(r"(?i)((?:api[_-]?key|secret[_-]?key|access[_-]?token|password|passwd|db_pass|mysql_pwd|pgpassword|auth_token|private_token)\s*[:=]\s*['\"]?)([^\s'\",;]{4,})")),
+    ("CLI_FLAG_SECRET", re.compile(r"(?i)((?:--?(?:pass(?:word|wd)?|pwd|token|secret|api[-_]?key|auth))\s*(?:=|\s)\s*['\"]?)([^\s'\",;|&]{2,})")),
+    ("CLI_SHORT_PASS", re.compile(r"((?:\b(?:mysql|mysqldump|mysqladmin|redis-cli|unzip|7z|rar|sshpass|curl|smbclient|sqlcmd|mongosh?)\b[^\n;|\r]*?\s-[pP])(?:=|\s+)?)([^\s'\",;|&]{2,})")),
+    ("CURL_USER_PASS", re.compile(r"((?:\bcurl\b[^\n;|\r]*?\s(?:-u|--user)\s+['\"]?[^:\s'\"]+):)([^\s'\",;|&]+)")),
 ]
+
+# Match quoted string literals (including truncated trailing strings without closing quote)
+_STRING_LITERAL_RE = re.compile(
+    r'("""[\s\S]*?(?:"""|$)|\'\'\'[\s\S]*?(?:\'\'\'|$)|"(?:\\.|[^"\\])*(?:"|$)|\'(?:\\.|[^\'\\])*(?:\'|$)|`(?:\\.|[^`\\])*(?:`|$))'
+)
 
 _SENSITIVE_HEADER_NAMES = {
     "authorization",
@@ -49,13 +57,31 @@ def redact_text(text: str) -> str:
         return text
     out = text
     for label, pattern in _SECRET_PATTERNS:
-        if label in {"BEARER_TOKEN", "BASIC_AUTH", "GENERIC_API_KV"}:
+        if label in {"BEARER_TOKEN", "BASIC_AUTH", "GENERIC_API_KV", "CLI_FLAG_SECRET", "CLI_SHORT_PASS", "CURL_USER_PASS"}:
             out = pattern.sub(rf"\1[REDACTED_{label}]", out)
         elif label == "DB_URI_CRED":
             out = pattern.sub(r"\1[REDACTED_PASSWORD]\3", out)
         else:
             out = pattern.sub(f"[REDACTED_{label}]", out)
     return out
+
+
+def redact_code_excerpt(excerpt: str) -> str:
+    """Redact credentials, CLI secrets, and all quoted string literals from SAST/IaC code excerpts."""
+    if not excerpt:
+        return excerpt
+
+    def _mask_literal(match: re.Match[str]) -> str:
+        tok = match.group(0)
+        if tok.startswith('"""'):
+            return '"""[REDACTED_LITERAL]"""'
+        if tok.startswith("'''"):
+            return "'''[REDACTED_LITERAL]'''"
+        quote = tok[0]
+        return f"{quote}[REDACTED_LITERAL]{quote}"
+
+    masked = _STRING_LITERAL_RE.sub(_mask_literal, excerpt)
+    return redact_text(masked)
 
 
 def redact_headers(headers: dict[str, Any] | list[tuple[str, str]]) -> dict[str, str | list[str]]:

@@ -168,16 +168,19 @@
   // ---------- Pure-SVG Visuals (100% Strict CSP Compliant) ----------
   function renderGauge(container, score, grade) {
     clear(container);
-    const numScore = Math.max(0, Math.min(100, Number(score) || 0));
+    const hasScore = score !== null && score !== undefined && !Number.isNaN(Number(score));
+    const numScore = hasScore ? Math.max(0, Math.min(100, Number(score))) : 0;
     const radius = 48;
     const circ = 2 * Math.PI * radius;
-    const offset = circ - (numScore / 100) * circ;
-    const stroke = GRADE_COLORS[grade] || "#3b82f6";
+    const offset = hasScore ? circ - (numScore / 100) * circ : circ;
+    const stroke = hasScore ? (GRADE_COLORS[grade] || "#3b82f6") : "#64748b";
     const track = isLightTheme() ? "#e2e8f0" : "#1f2636";
     const fg = isLightTheme() ? "#0f172a" : "#f1f5f9";
     const sub = isLightTheme() ? "#64748b" : "#7e8ca6";
+    const gradeLabel = hasScore && grade ? grade : "N/A";
+    const scoreLabel = hasScore ? `${numScore}/100` : "No score";
 
-    const svg = svgEl("svg", { viewBox: "0 0 120 120", width: "120", height: "120", role: "img", "aria-label": `Grade ${grade}, skor ${numScore} dari 100` }, [
+    const svg = svgEl("svg", { viewBox: "0 0 120 120", width: "120", height: "120", role: "img", "aria-label": hasScore ? `Grade ${gradeLabel}, skor ${numScore} dari 100` : "Skor tidak tersedia" }, [
       svgEl("circle", { cx: 60, cy: 60, r: radius, fill: "none", stroke: track, "stroke-width": 9 }),
       svgEl("circle", {
         cx: 60, cy: 60, r: radius, fill: "none", stroke, "stroke-width": 9,
@@ -186,8 +189,8 @@
         "stroke-linecap": "round",
         transform: "rotate(-90 60 60)",
       }),
-      svgEl("text", { x: 60, y: 55, "text-anchor": "middle", fill: fg, "font-size": 28, "font-weight": 800 }, grade || "-"),
-      svgEl("text", { x: 60, y: 76, "text-anchor": "middle", fill: sub, "font-size": 12.5, "font-weight": 650 }, `${numScore}/100`),
+      svgEl("text", { x: 60, y: 55, "text-anchor": "middle", fill: fg, "font-size": 26, "font-weight": 800 }, gradeLabel),
+      svgEl("text", { x: 60, y: 76, "text-anchor": "middle", fill: sub, "font-size": 12.5, "font-weight": 650 }, scoreLabel),
     ]);
     container.appendChild(svg);
   }
@@ -495,12 +498,18 @@
     document.getElementById("navScanCount").textContent = String(state.scans.length);
     document.getElementById("navCodeCount").textContent = String(state.codeScans.length);
 
-    if (state.scans.length) {
-      const avg = Math.round(state.scans.reduce((acc, s) => acc + Number(s.posture_score || 0), 0) / state.scans.length);
+    const scoredScans = state.scans.filter((s) => s.posture_score !== null && s.posture_score !== undefined);
+    if (scoredScans.length) {
+      const avg = Math.round(scoredScans.reduce((acc, s) => acc + Number(s.posture_score || 0), 0) / scoredScans.length);
       document.getElementById("kpiAvgScore").textContent = `${avg}/100`;
       const latest = state.scans[0];
-      document.getElementById("kpiTotalSub").textContent = `Terbaru: ${latest.host} (${latest.posture_grade})`;
+      document.getElementById("kpiTotalSub").textContent = `Terbaru: ${latest.host} (${latest.posture_grade || latest.status})`;
       document.getElementById("kpiAvgSub").textContent = avg >= 85 ? "Postur keseluruhan kuat" : avg >= 60 ? "Perlu pengerasan moderat" : "Prioritaskan remediasi segera";
+    } else if (state.scans.length) {
+      const latest = state.scans[0];
+      document.getElementById("kpiAvgScore").textContent = "N/A";
+      document.getElementById("kpiTotalSub").textContent = `Terbaru: ${latest.host} (${latest.status})`;
+      document.getElementById("kpiAvgSub").textContent = "Belum ada pemindaian dengan skor";
     } else {
       document.getElementById("kpiAvgScore").textContent = "-";
       document.getElementById("kpiTotalSub").textContent = "Siap memulai audit pertama";
@@ -543,7 +552,10 @@
     if (!url) return showNotice("vdpLookupInfo", "Isi URL Target terlebih dahulu untuk memeriksa /.well-known/security.txt.", "warn");
     showNotice("vdpLookupInfo", "Memeriksa /.well-known/security.txt secara pasif (RFC 9116)...", "info");
     try {
-      const res = await api(`/api/v1/targets/vdp-check?url=${encodeURIComponent(url)}`);
+      const res = await api("/api/v1/targets/vdp-check", {
+        method: "POST",
+        body: JSON.stringify({ url }),
+      });
       if (res.found) {
         document.getElementById("vdpProgramUrl").value = res.suggested_vdp_url || res.security_txt_url;
         showNotice(
@@ -714,7 +726,9 @@
     for (const s of list) {
       const sev = s.summary?.severity_counts || {};
       const isVdp = s.roe_snapshot?.authorization_method === "BUG_BOUNTY_VDP_PASSIVE";
-      const scoreBadge = s.posture_score >= 85 ? "PASS" : s.posture_score >= 50 ? "MEDIUM" : "CRITICAL";
+      const hasScore = s.posture_score !== null && s.posture_score !== undefined;
+      const scoreBadge = !hasScore ? "INFO" : s.posture_score >= 85 ? "PASS" : s.posture_score >= 50 ? "MEDIUM" : "CRITICAL";
+      const scoreText = hasScore ? `${s.posture_grade} · ${s.posture_score}` : "N/A";
 
       tbody.appendChild(el("tr", {}, [
         el("td", {}, [
@@ -723,7 +737,7 @@
             ? el("span", { className: "chip chip-amber", text: "Bug Bounty Passive" })
             : el("span", { className: "muted-sm", text: `${s.tier} · ${s.profile}` }),
         ]),
-        el("td", {}, el("span", { className: `badge badge-${scoreBadge}`, text: `${s.posture_grade} · ${s.posture_score}` })),
+        el("td", {}, el("span", { className: `badge badge-${scoreBadge}`, text: scoreText })),
         el("td", {}, renderMiniSevCounts(sev)),
         el("td", {}, el("span", { className: "chip chip-neutral", text: s.status })),
         el("td", { className: "mono", text: (s.started_at || "").slice(0, 19).replace("T", " ") }),
@@ -852,8 +866,9 @@
       haltBox.classList.add("hidden");
     }
 
-    // Clickable OWASP Top 10 filter chips
+    // Clickable OWASP Top 10 filter chips & Module Coverage strip
     renderOwaspChips(detail);
+    renderModuleCoverage(detail);
 
     // Domain dropdown
     const domSel = document.getElementById("filterDomain");
@@ -887,6 +902,44 @@
           renderFindingsList();
         },
       }));
+    }
+  }
+
+  function renderModuleCoverage(detail) {
+    const covSec = document.getElementById("repCoverageSection");
+    const covWrap = document.getElementById("repCoverageChips");
+    const errBox = document.getElementById("repPluginErrorsNote");
+    if (!covSec || !covWrap) return;
+
+    clear(covWrap);
+    const coverage = detail.summary?.module_coverage || [];
+    const errors = detail.summary?.plugin_errors || [];
+
+    covSec.classList.toggle("hidden", coverage.length === 0);
+    const statusChipMap = {
+      COMPLETED: "chip-emerald",
+      PARTIAL: "chip-amber",
+      FAILED: "chip-crimson",
+      SKIPPED: "chip-neutral",
+    };
+    for (const m of coverage) {
+      const cls = statusChipMap[m.status] || "chip-neutral";
+      const tip = m.error || m.reason || `${m.findings_count || 0} temuan (${m.duration_ms || 0} ms)`;
+      covWrap.appendChild(el("span", {
+        className: `chip ${cls} mono-xs`,
+        title: tip,
+        text: `${m.module}: ${m.status}`,
+      }));
+    }
+
+    if (errBox) {
+      if (errors.length) {
+        const msg = errors.map((e) => `${e.plugin} (${e.error})`).join("; ");
+        errBox.textContent = `Modul bermasalah/timeout (${errors.length}): ${msg}`;
+        errBox.classList.remove("hidden");
+      } else {
+        errBox.classList.add("hidden");
+      }
     }
   }
 
@@ -1169,10 +1222,19 @@
   async function handleRunCodeScan() {
     hide("codeScanMsg");
     const ws = document.getElementById("codeWorkspacePath").value.trim();
+    const ignoreFile = (document.getElementById("codeIgnoreFile")?.value || "").trim() || null;
+    const respectGitignore = Boolean(document.getElementById("codeRespectGitignore")?.checked);
     if (!ws) return showNotice("codeScanMsg", "Masukkan path absolut direktori proyek lokal.", "error");
     showNotice("codeScanMsg", "Memindai AST, secrets, IaC, dan lockfile secara statis (Zero Execution)...", "info");
     try {
-      const detail = await api("/api/v1/code-scans", { method: "POST", body: JSON.stringify({ workspace_path: ws }) });
+      const detail = await api("/api/v1/code-scans", {
+        method: "POST",
+        body: JSON.stringify({
+          workspace_path: ws,
+          respect_gitignore: respectGitignore,
+          ignore_file: ignoreFile,
+        }),
+      });
       hide("codeScanMsg");
       renderCodeScanDetail(detail);
       await loadCodeScans();
@@ -1190,7 +1252,7 @@
     document.getElementById("codeResultTitle").textContent = `${detail.project_name} — ${detail.workspace_path}`;
     const sev = detail.severity_counts || {};
     document.getElementById("codeResultSummary").textContent =
-      `Berkas dipindai: ${detail.files_scanned} · Dependensi: ${detail.dependencies_count} · Symlink Ditolak: ${(detail.skipped_symlinks || []).length}`;
+      `Berkas dipindai: ${detail.files_scanned} · Dilewati: ${detail.skipped_files_total || 0} · Dependensi: ${detail.dependencies_count} · Symlink Ditolak: ${(detail.skipped_symlinks || []).length}`;
 
     renderGauge(document.getElementById("codeGaugeSlot"), detail.posture_score, detail.posture_grade);
     renderDistributionBar(document.getElementById("codeDistBar"), sev);
@@ -1407,16 +1469,17 @@
       return;
     }
     const d = await api(`/api/v1/scans/diff?base=${encodeURIComponent(base)}&compare=${encodeURIComponent(compare)}`);
-    const sign = d.score_delta >= 0 ? "+" : "";
+    const hasDelta = d.score_delta !== null && d.score_delta !== undefined;
+    const sign = hasDelta && d.score_delta >= 0 ? "+" : "";
 
     out.appendChild(el("div", { className: "diff-summary-grid" }, [
       el("div", { className: "kpi-card" }, [
         el("span", { className: "kpi-lbl", text: "Perubahan Grade" }),
-        el("div", { className: "kpi-val", text: `${d.base_grade} → ${d.compare_grade}` }),
+        el("div", { className: "kpi-val", text: `${d.base_grade || "N/A"} → ${d.compare_grade || "N/A"}` }),
       ]),
       el("div", { className: "kpi-card" }, [
         el("span", { className: "kpi-lbl", text: "Score Delta" }),
-        el("div", { className: `kpi-val ${d.score_delta >= 0 ? "txt-emerald" : "txt-crimson"}`, text: `${sign}${d.score_delta}` }),
+        el("div", { className: `kpi-val ${hasDelta ? (d.score_delta >= 0 ? "txt-emerald" : "txt-crimson") : ""}`, text: hasDelta ? `${sign}${d.score_delta}` : "N/A" }),
       ]),
       el("div", { className: "kpi-card" }, [
         el("span", { className: "kpi-lbl", text: "Berhasil Diperbaiki" }),

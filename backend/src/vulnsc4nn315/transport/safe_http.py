@@ -28,17 +28,23 @@ class CircuitBreakerTrippedError(Exception):
     """Raised when the polite scanning circuit breaker halts a scan safely."""
 
 
-# Hard-blocked ranges (SEC-02): cloud metadata, link-local, CGNAT, multicast, unspecified
+# Hard-blocked ranges (SEC-02): cloud metadata, link-local, CGNAT, benchmarking, IETF protocol, multicast, unspecified
 _HARD_BLOCKED_NETWORKS = [
     ipaddress.ip_network("0.0.0.0/8"),
     ipaddress.ip_network("100.64.0.0/10"),     # CGNAT
     ipaddress.ip_network("169.254.0.0/16"),    # AWS/GCP/Azure Cloud Metadata & Link-Local
+    ipaddress.ip_network("192.0.0.0/24"),      # IETF Protocol Assignments (incl. Oracle Cloud metadata 192.0.0.192)
+    ipaddress.ip_network("198.18.0.0/15"),     # Network Interconnect Device Benchmarking (RFC 2544)
     ipaddress.ip_network("224.0.0.0/4"),       # Multicast
     ipaddress.ip_network("240.0.0.0/4"),       # Reserved
     ipaddress.ip_network("fe80::/10"),         # IPv6 Link-Local
     ipaddress.ip_network("ff00::/8"),          # IPv6 Multicast
     ipaddress.ip_network("fd00:ec2::254/128"), # AWS IPv6 Metadata
+    ipaddress.ip_network("64:ff9b:1::/48"),    # NAT64 Local-Use Prefix (RFC 8215)
+    ipaddress.ip_network("100::/64"),          # IPv6 Discard-Only (RFC 6666)
 ]
+
+_NAT64_WELL_KNOWN_NET = ipaddress.ip_network("64:ff9b::/96")
 
 _PRIVATE_LAN_NETWORKS = [
     ipaddress.ip_network("10.0.0.0/8"),
@@ -128,16 +134,27 @@ def canonicalize_url(raw_url: str) -> tuple[str, str, str, int, str]:
 def classify_ip(ip_str: str) -> TargetTier:
     """Classify an IP address and enforce SEC-02 hard SSRF blocklist."""
     ip = ipaddress.ip_address(ip_str)
-    # Handle IPv4-mapped IPv6 (e.g. ::ffff:169.254.169.254)
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
-        ip = ip.ipv4_mapped
+
+    # Unwrap IPv6 transition mechanisms that embed an IPv4 address (IPv4-mapped, 6to4, NAT64, Teredo)
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+        elif ip.sixtofour:
+            ip = ip.sixtofour
+        elif ip in _NAT64_WELL_KNOWN_NET:
+            ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+        elif ip.teredo:
+            # Validate both Teredo server and client embedded IPv4 addresses
+            for embedded in ip.teredo:
+                classify_ip(str(embedded))
+            raise SSRFBlockedError(f"Alamat IP Teredo '{ip}' ditolak oleh kebijakan Anti-SSRF.")
 
     for net in _HARD_BLOCKED_NETWORKS:
         if ip in net:
             raise SSRFBlockedError(
                 f"Alamat IP '{ip}' termasuk rentang terlarang (cloud metadata/link-local/reserved)."
             )
-    if ip.is_unspecified or ip.is_multicast:
+    if ip.is_unspecified or ip.is_multicast or ip.is_link_local:
         raise SSRFBlockedError(f"Alamat IP '{ip}' ditolak oleh kebijakan Anti-SSRF.")
 
     for net in _LOOPBACK_NETWORKS:
@@ -146,6 +163,12 @@ def classify_ip(ip_str: str) -> TargetTier:
     for net in _PRIVATE_LAN_NETWORKS:
         if ip in net:
             return TargetTier.TIER2_PRIVATE_LAN
+
+    # Reject any remaining non-global IP (e.g. documentation, reserved, special-purpose ranges)
+    if not ip.is_global:
+        raise SSRFBlockedError(
+            f"Alamat IP '{ip}' bukan alamat publik global dan ditolak oleh kebijakan Anti-SSRF."
+        )
     return TargetTier.TIER3_PUBLIC
 
 
@@ -201,6 +224,11 @@ def resolve_and_pin_target(raw_url: str) -> CanonicalTarget:
         pinned_ip=resolved_ips[0],
         tier=tier,
     )
+
+
+async def resolve_and_pin_target_async(raw_url: str) -> CanonicalTarget:
+    """Non-blocking async wrapper around resolve_and_pin_target (offloads socket.getaddrinfo)."""
+    return await asyncio.to_thread(resolve_and_pin_target, raw_url)
 
 
 class _AsyncRateLimiter:
@@ -277,6 +305,7 @@ class SafeHTTPTransport:
         follow_redirects: bool = True,
         allow_cross_host_redirect: bool = False,
         max_bytes: int | None = None,
+        timeout: float | None = None,
     ) -> SafeHTTPResponse:
         self._check_circuit()
 
@@ -287,12 +316,17 @@ class SafeHTTPTransport:
             )
 
         byte_cap = min(max_bytes or self.policy.max_response_bytes, self.policy.max_response_bytes)
+        req_timeout = (
+            min(float(timeout), self.policy.request_timeout_seconds)
+            if timeout is not None
+            else self.policy.request_timeout_seconds
+        )
         current_url = url
         redirect_chain: list[str] = []
 
         for hop in range(self.policy.max_redirects + 1):
             self._check_circuit()
-            target = resolve_and_pin_target(current_url)
+            target = await resolve_and_pin_target_async(current_url)
 
             # Enforce scope locking (host must remain within authorized host unless explicitly allowed)
             if not allow_cross_host_redirect and target.host != self.allowed_host:
@@ -322,7 +356,7 @@ class SafeHTTPTransport:
                 start_t = time.monotonic()
                 try:
                     resp = await self._single_pinned_request(
-                        method_u, target, headers, byte_cap
+                        method_u, target, headers, byte_cap, req_timeout
                     )
                     self._consecutive_timeouts = 0
                 except httpx.TimeoutException as exc:
@@ -378,6 +412,7 @@ class SafeHTTPTransport:
         target: CanonicalTarget,
         headers: dict[str, str],
         byte_cap: int,
+        timeout_seconds: float | None = None,
     ) -> SafeHTTPResponse:
         """Perform one read-only HTTP request connecting directly to the pinned IP (SEC-03)."""
         is_default_port = (target.scheme == "http" and target.port == 80) or (
@@ -397,7 +432,10 @@ class SafeHTTPTransport:
         if target.scheme == "https":
             extensions["sni_hostname"] = target.host.encode("ascii")
 
-        timeout = httpx.Timeout(self.policy.request_timeout_seconds)
+        effective_timeout = (
+            timeout_seconds if timeout_seconds is not None else self.policy.request_timeout_seconds
+        )
+        timeout = httpx.Timeout(effective_timeout)
         async with httpx.AsyncClient(
             verify=self._verify_tls,
             follow_redirects=False,

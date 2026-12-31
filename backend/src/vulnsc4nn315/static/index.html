@@ -395,6 +395,12 @@
                   <div id="repOwaspChips" class="owasp-chips"></div>
                 </div>
 
+                <div class="owasp-section hidden" id="repCoverageSection">
+                  <span class="mini-label">Cakupan Modul Pemeriksaan</span>
+                  <div id="repCoverageChips" class="owasp-chips"></div>
+                </div>
+
+                <div id="repPluginErrorsNote" class="notice notice-warn hidden"></div>
                 <div id="repHaltNote" class="notice notice-warn hidden"></div>
               </div>
             </div>
@@ -448,7 +454,15 @@
                   <button id="btnRunCodeScan" class="btn btn-primary" type="button">Pindai Kode Lokal</button>
                 </div>
               </div>
+              <div class="field field-profile">
+                <label for="codeIgnoreFile">File Abaikan Opsional (.vs315ignore)</label>
+                <input id="codeIgnoreFile" type="search" placeholder="Opsional: /path/to/.vs315ignore" autocomplete="off">
+              </div>
             </div>
+            <label class="check-row">
+              <input type="checkbox" id="codeRespectGitignore">
+              <span>Ikuti aturan <code>.gitignore</code> repositori target (nonaktif secara default agar temuan tidak tersembunyi).</span>
+            </label>
             <div id="codeScanMsg" class="notice hidden" aria-live="polite"></div>
           </div>
 

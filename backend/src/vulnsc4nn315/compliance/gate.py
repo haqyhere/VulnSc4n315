@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -44,6 +45,14 @@ class AuthorizationGate:
 
     def init_verification_challenge(self, raw_url: str) -> VerificationChallenge:
         target = resolve_and_pin_target(raw_url)
+        if target.tier == TargetTier.TIER2_PRIVATE_LAN and not self.policy.allow_internal_lan:
+            raise AuthorizationRequiredError(
+                "Target berada di jaringan internal LAN (RFC1918). Aktifkan 'allow_internal_lan: true' "
+                "di config/policy.yaml untuk melakukan verifikasi atau pemindaian LAN.",
+                tier=target.tier,
+                host=target.host,
+                canonical_origin=target.canonical_origin,
+            )
         target_row = self.db.upsert_target(target.canonical_origin, target.host, target.tier)
         token = f"vs315-{secrets.token_hex(16)}"
         verif = self.db.create_verification(target_row["id"], token)
@@ -75,10 +84,27 @@ class AuthorizationGate:
             instructions=instructions,
         )
 
+    @staticmethod
+    def _resolve_dns_txt_sync(host: str, token: str) -> tuple[bool, str]:
+        try:
+            resolver = dns.resolver.Resolver()
+            resolver.lifetime = 6.0
+            answers = resolver.resolve(f"_vulnsc4nn315-verify.{host}", "TXT")
+            for rdata in answers:
+                txt_val = "".join(
+                    part.decode("utf-8", errors="ignore") if isinstance(part, bytes) else str(part)
+                    for part in rdata.strings
+                )
+                if f"vulnsc4nn315-verify={token}" in txt_val or token in txt_val:
+                    return True, ""
+            return False, f"TXT record '_vulnsc4nn315-verify.{host}' ditemukan namun token tidak cocok."
+        except Exception as exc:
+            return False, f"DNS TXT '_vulnsc4nn315-verify.{host}' tidak ditemukan ({exc})."
+
     async def check_verification(
         self, verification_id: str, method: VerificationMethod
     ) -> dict[str, Any]:
-        verif = self.db.get_verification(verification_id)
+        verif = await asyncio.to_thread(self.db.get_verification, verification_id)
         if not verif:
             return {"verified": False, "reason": "Verification ID tidak ditemukan."}
 
@@ -86,26 +112,20 @@ class AuthorizationGate:
         host = verif["host"]
         origin = verif["canonical_origin"]
         tier = TargetTier(verif["tier"])
+
+        if tier == TargetTier.TIER2_PRIVATE_LAN and not self.policy.allow_internal_lan:
+            raise AuthorizationRequiredError(
+                "Verifikasi target jaringan internal LAN (RFC1918) ditolak karena 'allow_internal_lan' nonaktif.",
+                tier=tier,
+                host=host,
+                canonical_origin=origin,
+            )
+
         matched = False
         reason = ""
 
         if method == VerificationMethod.DNS_TXT:
-            try:
-                resolver = dns.resolver.Resolver()
-                resolver.lifetime = 6.0
-                answers = resolver.resolve(f"_vulnsc4nn315-verify.{host}", "TXT")
-                for rdata in answers:
-                    txt_val = "".join(
-                        part.decode("utf-8", errors="ignore") if isinstance(part, bytes) else str(part)
-                        for part in rdata.strings
-                    )
-                    if f"vulnsc4nn315-verify={token}" in txt_val or token in txt_val:
-                        matched = True
-                        break
-                if not matched:
-                    reason = f"TXT record '_vulnsc4nn315-verify.{host}' ditemukan namun token tidak cocok."
-            except Exception as exc:
-                reason = f"DNS TXT '_vulnsc4nn315-verify.{host}' tidak ditemukan ({exc})."
+            matched, reason = await asyncio.to_thread(self._resolve_dns_txt_sync, host, token)
 
         elif method == VerificationMethod.WELL_KNOWN:
             transport = SafeHTTPTransport(self.policy, allowed_host=host, allowed_tier=tier)
@@ -147,10 +167,15 @@ class AuthorizationGate:
         if matched:
             now_dt = datetime.now(timezone.utc)
             exp_dt = now_dt + timedelta(hours=self.policy.verification_ttl_hours)
-            self.db.mark_verification_verified(
-                verification_id, method.value, now_dt.isoformat(), exp_dt.isoformat()
+            await asyncio.to_thread(
+                self.db.mark_verification_verified,
+                verification_id,
+                method.value,
+                now_dt.isoformat(),
+                exp_dt.isoformat(),
             )
-            self.db.append_audit_log(
+            await asyncio.to_thread(
+                self.db.append_audit_log,
                 action="VERIFICATION_SUCCEEDED",
                 target_host=host,
                 details={
@@ -166,7 +191,8 @@ class AuthorizationGate:
                 "expires_at": exp_dt.isoformat(),
             }
 
-        self.db.append_audit_log(
+        await asyncio.to_thread(
+            self.db.append_audit_log,
             action="VERIFICATION_FAILED",
             target_host=host,
             details={"verification_id": verification_id, "method": method.value, "reason": reason},
