@@ -1,125 +1,124 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" width="1200" height="460" role="img" aria-label="VulnSc4nn315 Hybrid Defense-in-Depth Architecture Diagram">
   <defs>
-    <linearGradient id="canvasBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#080b12"/>
-      <stop offset="100%" stop-color="#0d1422"/>
-    </linearGradient>
-    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
-    </marker>
-    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/>
-    </marker>
-    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+    <pattern id="arGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#ffffff" stroke-width="0.45" stroke-opacity="0.04"/>
+    </pattern>
+    <marker id="arArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#e4e4e7"/>
     </marker>
   </defs>
 
-  <rect width="1200" height="460" rx="16" fill="url(#canvasBg)"/>
-  <rect x="0.75" y="0.75" width="1198.5" height="458.5" rx="15.5" fill="none" stroke="#1f2a40" stroke-width="1.5"/>
+  <rect width="1200" height="460" rx="16" fill="#070708"/>
+  <rect width="1200" height="460" rx="16" fill="url(#arGrid)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="458.5" rx="15.5" fill="none" stroke="#27272a" stroke-width="1.5"/>
+
+  <!-- Corner Ticks -->
+  <g fill="none" stroke-width="1.3">
+    <path d="M18 32 V18 H32" stroke="#f2f2f0" stroke-opacity="0.7"/>
+    <path d="M1168 18 H1182 V32" stroke="#71717a" stroke-opacity="0.4"/>
+    <path d="M18 428 V442 H32" stroke="#71717a" stroke-opacity="0.4"/>
+    <path d="M1168 442 H1182 V428" stroke="#f2f2f0" stroke-opacity="0.7"/>
+  </g>
 
   <!-- Header -->
-  <text x="36" y="42" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif" font-size="18" font-weight="750">Hybrid Defense-in-Depth Architecture (ISO/IEC/IEEE 42010)</text>
-  <text x="36" y="62" fill="#7e8ca6" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="11.5">Local-First Execution · 127.0.0.1 Loopback Isolation · Host Guard + Per-Boot CSRF + Strict CSP</text>
+  <text x="36" y="42" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif" font-size="18.5" font-weight="800" letter-spacing="-0.3">HYBRID DEFENSE-IN-DEPTH ARCHITECTURE (ISO/IEC/IEEE 42010)</text>
+  <text x="36" y="62" fill="#a1a1aa" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="11.5">Local-First Execution · 127.0.0.1 Loopback Isolation · Host Guard + Per-Boot CSRF + Strict CSP</text>
 
-  <!-- Layer 1: Operator & Local Workbench -->
+  <!-- Layer 1: Presentation -->
   <g transform="translate(36, 94)">
-    <rect width="230" height="260" rx="12" fill="#111725" stroke="#2a3a58" stroke-width="1.3"/>
-    <rect x="14" y="14" width="202" height="24" rx="6" fill="#1d4ed8" fill-opacity="0.22" stroke="#3b82f6" stroke-opacity="0.45"/>
-    <text x="115" y="30" text-anchor="middle" fill="#93c5fd" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700">PRESENTATION LAYER</text>
+    <rect width="230" height="310" rx="12" fill="#111113" stroke="#3f3f46" stroke-width="1.3"/>
+    <rect x="14" y="14" width="202" height="24" rx="5" fill="#f2f2f0"/>
+    <text x="115" y="30" text-anchor="middle" fill="#070708" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800">PRESENTATION LAYER</text>
 
-    <text x="18" y="66" fill="#f8fafc" font-family="-apple-system, Segoe UI, sans-serif" font-size="15" font-weight="750">Enterprise Web UI</text>
-    <text x="18" y="84" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="11">http://127.0.0.1:8315</text>
+    <text x="18" y="66" fill="#ffffff" font-family="-apple-system, Segoe UI, sans-serif" font-size="15" font-weight="750">Enterprise Web UI</text>
+    <text x="18" y="84" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="11">http://127.0.0.1:8315</text>
 
-    <g transform="translate(18, 102)" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5" fill="#cbd5e1">
-      <rect width="194" height="28" rx="6" fill="#0b0f18" stroke="#1e293b"/>
-      <text x="10" y="18">• Zero-XSS (0 innerHTML)</text>
+    <g transform="translate(18, 104)" font-family="ui-monospace, monospace" font-size="10.5" fill="#d4d4d8">
+      <rect width="194" height="32" rx="6" fill="#0b0b0d" stroke="#27272a"/>
+      <text x="10" y="20">• Zero-XSS (0 innerHTML)</text>
 
-      <rect y="36" width="194" height="28" rx="6" fill="#0b0f18" stroke="#1e293b"/>
-      <text x="10" y="54">• Strict CSP (style-src 'self')</text>
+      <rect y="42" width="194" height="32" rx="6" fill="#0b0b0d" stroke="#27272a"/>
+      <text x="10" y="62">• Strict CSP (style 'self')</text>
 
-      <rect y="72" width="194" height="28" rx="6" fill="#0b0f18" stroke="#1e293b"/>
-      <text x="10" y="90">• Live SSE 6-Stage Telemetry</text>
+      <rect y="84" width="194" height="32" rx="6" fill="#0b0b0d" stroke="#27272a"/>
+      <text x="10" y="104">• Live SSE 6-Stage UI</text>
 
-      <rect y="108" width="194" height="28" rx="6" fill="#0b0f18" stroke="#1e293b"/>
-      <text x="10" y="126">• Dark / Light WCAG 2.1 AA</text>
+      <rect y="126" width="194" height="32" rx="6" fill="#0b0b0d" stroke="#27272a"/>
+      <text x="10" y="146">• Dark / Light WCAG AA</text>
     </g>
   </g>
 
-  <!-- Arrows from UI to Engine 1 and Engine 2 -->
-  <path d="M 266 175 L 322 175" fill="none" stroke="#3b82f6" stroke-width="2" marker-end="url(#arrowBlue)"/>
-  <path d="M 266 286 L 322 286" fill="none" stroke="#10b981" stroke-width="2" marker-end="url(#arrowGreen)"/>
+  <path d="M 266 172 L 322 172" fill="none" stroke="#e4e4e7" stroke-width="1.8" marker-end="url(#arArrow)"/>
+  <path d="M 266 330 L 322 330" fill="none" stroke="#e4e4e7" stroke-width="1.8" marker-end="url(#arArrow)"/>
 
-  <!-- Layer 2A: Engine #1 URL Safe Auditor -->
+  <!-- Layer 2A: Engine #1 -->
   <g transform="translate(328, 94)">
-    <rect width="420" height="148" rx="12" fill="#101829" stroke="#2563eb" stroke-opacity="0.6" stroke-width="1.3"/>
-    <text x="18" y="28" fill="#60a5fa" font-family="ui-monospace, monospace" font-size="11" font-weight="700">ENGINE #1 · URL SAFE AUDITOR (RUNTIME EXTERNAL)</text>
-    <text x="18" y="50" fill="#f8fafc" font-family="-apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700">3-Tier Authorization Gate + Bug Bounty / VDP Passive Lock</text>
+    <rect width="420" height="148" rx="12" fill="#111113" stroke="#52525b" stroke-width="1.3"/>
+    <text x="18" y="28" fill="#e4e4e7" font-family="ui-monospace, monospace" font-size="11" font-weight="800">ENGINE #1 · URL SAFE AUDITOR (RUNTIME EXTERNAL)</text>
+    <text x="18" y="50" fill="#ffffff" font-family="-apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700">3-Tier Authorization Gate + Bug Bounty / VDP Passive Lock</text>
 
     <g transform="translate(18, 66)" font-family="ui-monospace, monospace" font-size="10">
-      <rect width="186" height="66" rx="8" fill="#0a0f1a" stroke="#1f2e47"/>
-      <text x="10" y="19" fill="#93c5fd" font-weight="700">Safe HTTP Transport</text>
-      <text x="10" y="36" fill="#94a3b8">• Anti-SSRF + DNS Pinning</text>
-      <text x="10" y="52" fill="#94a3b8">• Read-Only · Circuit Breaker</text>
+      <rect width="186" height="66" rx="8" fill="#0b0b0d" stroke="#27272a"/>
+      <text x="10" y="19" fill="#ffffff" font-weight="700">Safe HTTP Transport</text>
+      <text x="10" y="36" fill="#a1a1aa">• Anti-SSRF + DNS Pinning</text>
+      <text x="10" y="52" fill="#a1a1aa">• Read-Only + Breaker</text>
 
-      <rect x="198" width="186" height="66" rx="8" fill="#0a0f1a" stroke="#1f2e47"/>
-      <text x="208" y="19" fill="#fbbf24" font-weight="700">9 Domains · 57 Rules</text>
-      <text x="208" y="36" fill="#94a3b8">• TLS, CSP, Cookies, CORS</text>
-      <text x="208" y="52" fill="#94a3b8">• DNS, HTML, CVE, Hygiene</text>
+      <rect x="198" width="186" height="66" rx="8" fill="#0b0b0d" stroke="#27272a"/>
+      <text x="208" y="19" fill="#ffffff" font-weight="700">9 Domains · 57 Rules</text>
+      <text x="208" y="36" fill="#a1a1aa">• TLS, CSP, Cookies, CORS</text>
+      <text x="208" y="52" fill="#a1a1aa">• DNS, HTML, CVE, Hygiene</text>
     </g>
   </g>
 
-  <!-- Layer 2B: Engine #2 Local SAST & SCA -->
+  <!-- Layer 2B: Engine #2 -->
   <g transform="translate(328, 256)">
-    <rect width="420" height="148" rx="12" fill="#0e1b18" stroke="#10b981" stroke-opacity="0.55" stroke-width="1.3"/>
-    <text x="18" y="28" fill="#34d399" font-family="ui-monospace, monospace" font-size="11" font-weight="700">ENGINE #2 · LOCAL SAST &amp; SCA (STATIC INTERNAL)</text>
-    <text x="18" y="50" fill="#f8fafc" font-family="-apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700">Zero-Execution Workspace Path Jail (Anti-Symlink Escape)</text>
+    <rect width="420" height="148" rx="12" fill="#111113" stroke="#52525b" stroke-width="1.3"/>
+    <text x="18" y="28" fill="#e4e4e7" font-family="ui-monospace, monospace" font-size="11" font-weight="800">ENGINE #2 · LOCAL SAST &amp; SCA (STATIC INTERNAL)</text>
+    <text x="18" y="50" fill="#ffffff" font-family="-apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700">Zero-Execution Workspace Path Jail (Anti-Symlink Escape)</text>
 
-    <g transform="translate(18, 66)" font-family="ui-monospace, monospace" font-size="10.5">
-      <rect width="186" height="66" rx="8" fill="#081110" stroke="#1c352f"/>
-      <text x="10" y="19" fill="#6ee7b7" font-weight="700">AST &amp; Secret Scanners</text>
-      <text x="10" y="36" fill="#94a3b8">• Python AST + JS/PHP/Go</text>
-      <text x="10" y="52" fill="#94a3b8">• Secrets + Auto-Redaction</text>
+    <g transform="translate(18, 66)" font-family="ui-monospace, monospace" font-size="10">
+      <rect width="186" height="66" rx="8" fill="#0b0b0d" stroke="#27272a"/>
+      <text x="10" y="19" fill="#ffffff" font-weight="700">AST &amp; Secret Scanners</text>
+      <text x="10" y="36" fill="#a1a1aa">• Python AST + JS/PHP/Go</text>
+      <text x="10" y="52" fill="#a1a1aa">• Secrets + Auto-Redaction</text>
 
-      <rect x="198" width="186" height="66" rx="8" fill="#081110" stroke="#1c352f"/>
-      <text x="208" y="19" fill="#6ee7b7" font-weight="700">IaC &amp; Supply Chain</text>
-      <text x="208" y="36" fill="#94a3b8">• Dockerfile / Compose</text>
-      <text x="208" y="52" fill="#94a3b8">• SCA + CycloneDX 1.5 SBOM</text>
+      <rect x="198" width="186" height="66" rx="8" fill="#0b0b0d" stroke="#27272a"/>
+      <text x="208" y="19" fill="#ffffff" font-weight="700">IaC &amp; Supply Chain</text>
+      <text x="208" y="36" fill="#a1a1aa">• Dockerfile / Compose</text>
+      <text x="208" y="52" fill="#a1a1aa">• SCA + CycloneDX 1.5 SBOM</text>
     </g>
   </g>
 
-  <!-- Arrows to Correlator & Reporting -->
-  <path d="M 748 168 L 804 168" fill="none" stroke="#3b82f6" stroke-width="2" marker-end="url(#arrowBlue)"/>
-  <path d="M 748 330 L 804 330" fill="none" stroke="#10b981" stroke-width="2" marker-end="url(#arrowGreen)"/>
+  <path d="M 748 168 L 804 168" fill="none" stroke="#e4e4e7" stroke-width="1.8" marker-end="url(#arArrow)"/>
+  <path d="M 748 330 L 804 330" fill="none" stroke="#e4e4e7" stroke-width="1.8" marker-end="url(#arArrow)"/>
 
-  <!-- Layer 3: Unified Correlator, Remediation & Immutable Store -->
+  <!-- Layer 3: Correlator & Storage -->
   <g transform="translate(812, 94)">
-    <rect width="352" height="310" rx="12" fill="#111725" stroke="#2a3a58" stroke-width="1.3"/>
-    <rect x="16" y="14" width="320" height="24" rx="6" fill="#334155" fill-opacity="0.45" stroke="#475569" stroke-opacity="0.5"/>
-    <text x="176" y="30" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700">CORRELATION · REMEDIATION · STORAGE</text>
+    <rect width="352" height="310" rx="12" fill="#141417" stroke="#f2f2f0" stroke-width="1.3"/>
+    <rect x="16" y="14" width="320" height="24" rx="5" fill="#27272a" stroke="#52525b"/>
+    <text x="176" y="30" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700">CORRELATION · REMEDIATION · STORAGE</text>
 
     <g transform="translate(16, 52)">
-      <rect width="320" height="72" rx="8" fill="#0a0f1a" stroke="#1f2e47"/>
-      <text x="12" y="21" fill="#f8fafc" font-family="-apple-system, Segoe UI, sans-serif" font-size="12.5" font-weight="700">Deterministic Posture Scoring &amp; Standards</text>
-      <text x="12" y="40" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10.5">OWASP Top 10 · ASVS · WSTG · CWE · ISO 27001</text>
-      <text x="12" y="57" fill="#60a5fa" font-family="ui-monospace, monospace" font-size="10.5">CVSS v3.1 / v4.0 + Mandatory PII Redactor</text>
+      <rect width="320" height="72" rx="8" fill="#0b0b0d" stroke="#2e2e33"/>
+      <text x="12" y="21" fill="#ffffff" font-family="-apple-system, Segoe UI, sans-serif" font-size="12.5" font-weight="700">Deterministic Posture Scoring &amp; Standards</text>
+      <text x="12" y="40" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10.5">OWASP Top 10 · ASVS · WSTG · CWE · ISO 27001</text>
+      <text x="12" y="57" fill="#e4e4e7" font-family="ui-monospace, monospace" font-size="10.5">CVSS v3.1 / v4.0 + Mandatory PII Redactor</text>
     </g>
 
     <g transform="translate(16, 134)">
-      <rect width="320" height="76" rx="8" fill="#0a0f1a" stroke="#1f2e47"/>
-      <text x="12" y="21" fill="#f8fafc" font-family="-apple-system, Segoe UI, sans-serif" font-size="12.5" font-weight="700">Actionable Remediation &amp; Multi-Format Export</text>
-      <text x="12" y="40" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10.5">Nginx · Apache · Express · Laravel · Django</text>
-      <text x="12" y="59" fill="#6ee7b7" font-family="ui-monospace, monospace" font-size="10.5">HTML/PDF · Markdown · JSON · SARIF · SBOM</text>
+      <rect width="320" height="76" rx="8" fill="#0b0b0d" stroke="#2e2e33"/>
+      <text x="12" y="21" fill="#ffffff" font-family="-apple-system, Segoe UI, sans-serif" font-size="12.5" font-weight="700">Actionable Remediation &amp; Multi-Format Export</text>
+      <text x="12" y="40" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10.5">Nginx · Apache · Express · Laravel · Django</text>
+      <text x="12" y="59" fill="#e4e4e7" font-family="ui-monospace, monospace" font-size="10.5">HTML/PDF · Markdown · JSON · SARIF · SBOM</text>
     </g>
 
     <g transform="translate(16, 220)">
-      <rect width="320" height="74" rx="8" fill="#0d1715" stroke="#10b981" stroke-opacity="0.45"/>
-      <text x="12" y="21" fill="#34d399" font-family="-apple-system, Segoe UI, sans-serif" font-size="12.5" font-weight="700">SQLite WAL + SHA-256 Hash-Chained Audit Log</text>
-      <text x="12" y="41" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10.5">Append-Only Non-Repudiation + Tamper Check</text>
-      <text x="12" y="58" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10.5">Scan Diff Regression Tracker &amp; Unified View</text>
+      <rect width="320" height="74" rx="8" fill="#18181b" stroke="#71717a"/>
+      <text x="12" y="21" fill="#ffffff" font-family="-apple-system, Segoe UI, sans-serif" font-size="12.5" font-weight="700">SQLite WAL + SHA-256 Hash-Chained Audit Log</text>
+      <text x="12" y="41" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10.5">Append-Only Non-Repudiation + Tamper Check</text>
+      <text x="12" y="58" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10.5">Scan Diff Regression Tracker &amp; Unified View</text>
     </g>
   </g>
 
-  <!-- Bottom Footer Bar -->
-  <text x="36" y="434" fill="#64748b" font-family="ui-monospace, monospace" font-size="11">All inspections execute locally — zero target telemetry or secrets ever leave your workstation.</text>
+  <text x="36" y="434" fill="#71717a" font-family="ui-monospace, monospace" font-size="11">All inspections execute locally — zero target telemetry or secrets ever leave your workstation.</text>
 </svg>

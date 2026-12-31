@@ -4,12 +4,12 @@
 
 <p align="center">
   <a href="https://github.com/haqyhere/VulnSc4n315/actions/workflows/ci.yml"><img src="https://github.com/haqyhere/VulnSc4n315/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
-  <a href="https://github.com/haqyhere/VulnSc4n315/releases"><img src="https://img.shields.io/github/v/tag/haqyhere/VulnSc4n315?label=version&color=2563EB&style=flat-square" alt="Version" /></a>
-  <a href="https://github.com/haqyhere/VulnSc4n315/stargazers"><img src="https://img.shields.io/github/stars/haqyhere/VulnSc4n315?style=flat-square&color=F59E0B" alt="GitHub Stars" /></a>
-  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="License: MIT" /></a>
-  <a href="https://sarifweb.azurewebsites.net/"><img src="https://img.shields.io/badge/SARIF-2.1.0-7C3AED?style=flat-square" alt="OASIS SARIF 2.1.0" /></a>
-  <a href="https://cyclonedx.org/"><img src="https://img.shields.io/badge/CycloneDX-1.5%20SBOM-059669?style=flat-square" alt="CycloneDX 1.5 SBOM" /></a>
+  <a href="https://github.com/haqyhere/VulnSc4n315/releases"><img src="https://img.shields.io/github/v/tag/haqyhere/VulnSc4n315?label=version&color=18181b&labelColor=09090b&style=flat-square" alt="Version" /></a>
+  <a href="https://github.com/haqyhere/VulnSc4n315/stargazers"><img src="https://img.shields.io/github/stars/haqyhere/VulnSc4n315?color=27272a&labelColor=09090b&style=flat-square" alt="GitHub Stars" /></a>
+  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.11%2B-18181b?style=flat-square&labelColor=09090b" alt="Python 3.11+" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-18181b?style=flat-square&labelColor=09090b" alt="License: MIT" /></a>
+  <a href="https://sarifweb.azurewebsites.net/"><img src="https://img.shields.io/badge/SARIF-2.1.0-18181b?style=flat-square&labelColor=09090b" alt="OASIS SARIF 2.1.0" /></a>
+  <a href="https://cyclonedx.org/"><img src="https://img.shields.io/badge/CycloneDX-1.5%20SBOM-18181b?style=flat-square&labelColor=09090b" alt="CycloneDX 1.5 SBOM" /></a>
 </p>
 
 <p align="center">
@@ -17,31 +17,72 @@
 </p>
 
 <p align="center">
-  <a href="#live-workbench-screenshots">Screenshots</a> ·
-  <a href="#how-it-compares">Why VulnSc4nn315</a> ·
-  <a href="#30-second-quickstart">Quickstart</a> ·
+  <a href="#program-flow">Program Flow</a> ·
+  <a href="#how-it-works">How It Works</a> ·
   <a href="#architecture">Architecture</a> ·
-  <a href="#detection-coverage">57 Rules + SAST/SCA</a> ·
-  <a href="#multi-format-exports">SARIF &amp; SBOM</a> ·
-  <a href="#engineering-blueprint-documentation">Docs</a>
+  <a href="#live-workbench-screenshots">Screenshots</a> ·
+  <a href="#how-it-compares">Comparison</a> ·
+  <a href="#30-second-quickstart">Quickstart</a> ·
+  <a href="#detection-coverage">57 Rules + SAST/SCA</a>
+</p>
+
+---
+
+## Program Flow
+
+Every audit in **VulnSc4nn315** executes through a deterministic **6-stage Collect-Once-Analyze-Many pipeline** designed to enforce legal authorization, non-destructive collection, mandatory secret redaction, and cryptographic auditability from start to finish:
+
+<p align="center">
+  <img src="./assets/program-flow.svg" alt="VulnSc4nn315 End-to-End 6-Stage Program Flow" width="100%" />
+</p>
+
+1. **Input & Mode Routing:** Choose **Owned / Local URL** (Full 9 Domains / 57 Rules), **Bug Bounty / VDP Mode** (Passive-Only Lock), or **Local SAST & SCA** (static local repository audit).
+2. **Compliance & Guard Gate:** Enforces the **3-Tier Authorization Gate** (`Local` / `LAN` / `Public` cryptographic proof), **Anti-SSRF + DNS Pinning** (blocking cloud metadata `169.254.169.254`, `file://`, `gopher://`), and **Workspace Path Jail** (rejecting symlink escapes).
+3. **Non-Destructive Collection:** Uses strictly read-only HTTP (`GET` / `HEAD` / `OPTIONS`) with a token-bucket rate limiter, response byte caps, and automatic circuit breakers on `429` / `503` / CAPTCHA / WAF signals — streaming live telemetry via SSE to `127.0.0.1:8315`.
+4. **Dual-Engine Analysis:** Runs 9 modular URL audit plugins (57 rules) for runtime posture and/or static Python AST, JS/TS/PHP/Go, Secret, IaC, and Lockfile SCA scanners for source code.
+5. **Redaction & Standards Scoring:** Masks sensitive cookies, JWTs, API keys, and DB URIs before persistence; computes deterministic **Posture Scores (`0–100`, Grade `A+–F`)**, **CVSS v3.1 / v4.0**, **OWASP Top 10 / ASVS / WSTG**, **CWE**, **ISO/IEC 27001**, and attaches multi-stack code fixes.
+6. **Immutable Audit Log & Deliverables:** Appends every action to a **SHA-256 hash-chained SQLite ledger** and exports offline **HTML/PDF**, **Markdown**, **JSON**, **OASIS SARIF 2.1.0**, **CycloneDX 1.5 SBOM**, **Scan Diff**, and **Unified Defense-in-Depth Reports**.
+
+---
+
+## How It Works
+
+Traditional scanners try to detect severe vulnerabilities by firing destructive attack payloads at remote URLs — risking downtime and violating Bug Bounty rules. **VulnSc4nn315** solves this with **strict trust boundaries** and **two complementary engines**:
+
+<p align="center">
+  <img src="./assets/how-it-works.svg" alt="How VulnSc4nn315 Works — Trust Boundaries and Decision Logic" width="100%" />
+</p>
+
+- **Loopback-Hardened Local Trust Boundary (`127.0.0.1:8315`):** Protected against DNS rebinding (`Host` header guard), CSRF (`X-VS315-CSRF` per-boot token), and DOM XSS (strict `style-src 'self'; script-src 'self'` CSP, **0 `innerHTML`**, **0 inline styles**).
+- **Path A — External URL Safe Auditor:**
+  - *Owned / Local Mode:* Unlocks all 9 domains (57 rules), including Domain 9 Safe Active Hygiene (`/.env`, `/.git/HEAD`, Swagger/GraphQL exposure) after cryptographic domain verification (`DNS TXT`, `/.well-known/vulnsc4nn315-verify.txt`, or HTML `<meta>`).
+  - *Bug Bounty / VDP Mode:* Requires no domain ownership proof; instead records official VDP URL + In-Scope attestation, auto-discovers `/.well-known/security.txt` (RFC 9116), and **hard-locks Domain 9 OFF** (`<= 1 req/s`, max 5 pages, `robots.txt` respected).
+- **Path B — Local SAST & SCA (Zero Execution):** Catches deep application flaws (SQLi, XSS, CMDi, insecure deserialization, hardcoded secrets, Dockerfile risks, vulnerable lockfiles) statically inside your local folder — **never executing target code and never firing payloads over the network**.
+
+---
+
+## Architecture
+
+<p align="center">
+  <img src="./assets/architecture.svg" alt="VulnSc4nn315 Hybrid Defense-in-Depth Architecture" width="100%" />
 </p>
 
 ---
 
 ## Live Workbench Screenshots
 
-**VulnSc4nn315** ships with a zero-`innerHTML`, strict-CSP (`style-src 'self'`), WCAG 2.1 AA local enterprise workbench (`http://127.0.0.1:8315`) featuring automatic **Dark Obsidian** and **Crisp Light** themes.
+**VulnSc4nn315** includes a local WCAG 2.1 AA enterprise workbench (`http://127.0.0.1:8315`) with automatic **Dark Obsidian** and **Crisp Light** themes:
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/screenshot-studio-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="./assets/screenshot-studio-light.png" />
-    <img src="./assets/screenshot-studio-dark.png" alt="VulnSc4nn315 Finding and Fix Studio — Real Scan Showing CVE-2021-41773 (CISA KEV), Exposed .env, CORS Misconfigurations, OWASP Top 10 Chips, and CVSS 9.8 Meter" width="100%" />
+    <img src="./assets/screenshot-studio-dark.png" alt="VulnSc4nn315 Finding and Fix Studio — Real Scan Detecting CVE-2021-41773 (CISA KEV), Exposed .env, CORS Misconfigurations, OWASP Top 10 Chips, and CVSS 9.8 Meter" width="100%" />
   </picture>
 </p>
 
 <details>
-  <summary><strong>View more real workbench views (URL Audit Dashboard, Light Mode, &amp; Remediation Studio)</strong></summary>
+  <summary><strong>View more workbench views (Dashboard, Light Theme, &amp; Monochrome Remediation Studio)</strong></summary>
   <br />
   <p align="center">
     <img src="./assets/screenshot-dashboard.png" alt="VulnSc4nn315 URL Security Audit Dashboard" width="100%" />
@@ -50,15 +91,13 @@
     <img src="./assets/screenshot-studio-light.png" alt="VulnSc4nn315 Finding and Fix Studio Light Theme" width="100%" />
   </p>
   <p align="center">
-    <img src="./assets/workbench-preview.svg" alt="VulnSc4nn315 Multi-Stack Remediation Studio" width="100%" />
+    <img src="./assets/workbench-preview.svg" alt="VulnSc4nn315 Monochrome Remediation Studio Preview" width="100%" />
   </p>
 </details>
 
 ---
 
 ## How It Compares
-
-Most web scanners force an ugly trade-off: **blast destructive payloads** (risking downtime, WAF blocks, and legal trouble) or **pay thousands/year for cloud SaaS**. VulnSc4nn315 enforces **Compliance-in-Code** and **Hybrid Defense-in-Depth** 100% locally:
 
 | Capability | **VulnSc4nn315** | Aggressive DAST Scanners | Cloud Enterprise SaaS | Basic Header Checkers |
 | :--- | :---: | :---: | :---: | :---: |
@@ -99,25 +138,6 @@ docker run --rm -p 127.0.0.1:8315:8315 vulnsc4nn315
 ```bash
 PYTHONPATH=backend/src VULNSC4NN315_ROOT=. pytest -v tests/
 ```
-
----
-
-## Key Highlights
-
-- **3-Tier Authorization Gate + Bug Bounty / VDP Mode:**
-  - **Owned / Local Target:** Full 9-domain audit (57 rules) for `localhost` / lab targets or verified public domains (`DNS TXT`, `/.well-known/vulnsc4nn315-verify.txt`, or HTML `<meta>`).
-  - **Bug Bounty / VDP Passive-Only Mode:** Audit authorized Bug Bounty/VDP targets without domain ownership proof — automatically hard-locks active probes (Domain 9) **OFF**, throttles to `<= 1 req/s` (max 5 pages), honors `robots.txt`, and auto-discovers `/.well-known/security.txt` (RFC 9116).
-- **Hardened Transport & Internal Security:** Read-only HTTP (`GET` / `HEAD` / `OPTIONS`), RFC 3986 validation, anti-SSRF & DNS pinning (blocks cloud metadata `169.254.169.254`, link-local, `file://`, `gopher://`), streaming byte caps, and automatic circuit breakers on `429` / `503` / CAPTCHA / WAF responses.
-- **Zero-Execution Local SAST & SCA:** Static Python AST + JS/TS/PHP/Go SAST, entropy-verified secret detection with automatic redaction, `Dockerfile` / `docker-compose.yml` IaC hygiene, and lockfile SCA + **CycloneDX 1.5 SBOM** inside an anti-symlink **Workspace Path Jail**.
-- **Cryptographic Non-Repudiation:** Mandatory PII/secret redaction across all persisted evidence and exports, plus an append-only **SHA-256 hash-chained SQLite audit log** with tamper verification.
-
----
-
-## Architecture
-
-<p align="center">
-  <img src="./assets/architecture.svg" alt="VulnSc4nn315 Hybrid Defense-in-Depth Architecture" width="100%" />
-</p>
 
 ---
 
